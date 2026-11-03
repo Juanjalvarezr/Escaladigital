@@ -23,6 +23,8 @@ const PlatformAdminPage = React.lazy(() => import('./pages/PlatformAdminPage'));
 const GuestJourneyPage = React.lazy(() => import('./pages/GuestJourneyPage'));
 const SupabaseModulePage = React.lazy(() => import('./pages/SupabaseModulePage'));
 const AdminFeedbackPanel = React.lazy(() => import('./pages/AdminFeedbackPanel'));
+const PricingPage = React.lazy(() => import('./pages/PricingPage'));
+import { PageLoader } from './components/ui/Skeletons';
 import { Suspense } from 'react';
 import SupabaseDiagnostic from './components/SupabaseDiagnostic';
 import InteractiveLessonView from './components/learning/InteractiveLessonView';
@@ -378,9 +380,9 @@ const AppContent: React.FC = () => {
       {/* Global UX overlays */}
       <BadgeNotification />
 
-<Suspense fallback={<div className="min-h-screen flex items-center justify-center">Cargando...</div>}>
+<Suspense fallback={<PageLoader label="Cargando experiencia..." />}>
       <Routes>
-        <Route path="/demo" element={<PublicDemoPage />} />
+        <Route path="/pricing" element={<PricingPage />} />`r`n        <Route path="/planes" element={<PricingPage />} />`r`n        <Route path="/demo" element={<PublicDemoPage />} />
         <Route path="/mi-ruta" element={<GuestJourneyPage />} />
         <Route path="/auth" element={<AuthPage />} />
         <Route path="/diagnostic" element={isRegisteredUser ? <SupabaseDiagnostic onComplete={() => {}} /> : <Navigate to="/" />} />

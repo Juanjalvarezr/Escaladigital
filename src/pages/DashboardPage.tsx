@@ -16,6 +16,9 @@ import { ExpandableCard } from '../components/mobile/ExpandableCard';
 import { MobileBottomNavigation } from '../components/mobile/MobileBottomNavigation';
 import { DiagnosticResult } from '../services/gemini';
 import { readUserDiagnostic, writeUserDiagnostic } from '../utils/userScopedStorage';
+import { DashboardSkeleton } from '../components/ui/Skeletons';
+import { ExportReportModal } from '../components/ui/ExportReportModal';
+import { Sparkles, FileDown } from 'lucide-react';
 
 interface ProgressData {
   [areaId: string]: {
@@ -47,6 +50,7 @@ const DashboardPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [diagnostic, setDiagnostic] = useState<any>(null);
   const [showDailyChallenge, setShowDailyChallenge] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
 
   useEffect(() => {
     recordActivity();
@@ -197,16 +201,7 @@ const DashboardPage: React.FC = () => {
     }
   });
 
-  if (loading) {
-    return (
-      <div className="min-h-screen bg-dark-bg flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-electric-blue mx-auto mb-4"></div>
-          <p className="text-gray-400">Sincronizando Torre de Control...</p>
-        </div>
-      </div>
-    );
-  }
+  if (loading) return <DashboardSkeleton />;
 
   const completedLessonsTotal = Object.values(progress).reduce((acc, a) => acc + a.completedLessons, 0);
 
@@ -216,6 +211,14 @@ const DashboardPage: React.FC = () => {
       <DailyChallengeModal
         isOpen={showDailyChallenge}
         onClose={() => setShowDailyChallenge(false)}
+      />
+      {/* Export Report Modal */}
+      <ExportReportModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        diagnostic={diagnostic}
+        businessName={businessName || user?.user_metadata?.company}
+        userName={user?.user_metadata?.name || user?.user_metadata?.display_name || user?.email?.split('@')[0]}
       />
       {/* Top Navigation Bar */}
       <header className="bg-dark-secondary/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-40 w-full">
@@ -251,6 +254,13 @@ const DashboardPage: React.FC = () => {
                 </div>
               </div>
 
+              <button
+                onClick={() => navigate('/pricing')}
+                className="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-full bg-gradient-to-r from-violet-600/30 to-cyan-500/30 border border-violet-400/40 text-violet-300 hover:text-white text-xs font-bold transition-all shadow-sm"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+                <span>Planes Pro</span>
+              </button>
               <div className="hidden xs:block">
                 <LanguageToggle />
               </div>
@@ -283,6 +293,13 @@ const DashboardPage: React.FC = () => {
 
           {/* Quick Access to Simulators */}
           <div className="flex flex-wrap gap-2">
+            <button
+              onClick={() => setShowExportModal(true)}
+              className="text-xs font-bold bg-dark-tertiary hover:bg-gray-800 text-white border border-gray-700 hover:border-violet-500/50 px-3.5 py-2 rounded-xl transition-all flex items-center space-x-1.5 shadow-sm"
+            >
+              <FileDown className="w-4 h-4 text-violet-400" />
+              <span>Exportar Informe PDF</span>
+            </button>
             <button
               onClick={() => navigate('/academia-procesos')}
               className="text-xs font-bold bg-electric-blue/15 hover:bg-electric-blue/25 text-electric-blue border border-electric-blue/30 px-3.5 py-2 rounded-xl transition-all flex items-center space-x-1.5"

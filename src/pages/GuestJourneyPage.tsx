@@ -252,6 +252,14 @@ const GuestJourneyPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => navigate('/pricing')}
+              className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600/20 border border-violet-400/30 text-violet-300 font-bold text-xs hover:text-white transition-all"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-cyan-300" />
+              <span>Planes Pro</span>
+            </button>
             {hasRegisteredAccount ? (
               <button
                 type="button"
