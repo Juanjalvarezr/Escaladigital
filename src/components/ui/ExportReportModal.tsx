@@ -1,6 +1,6 @@
 import React, { useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Printer, Download, Sparkles, Building2, CheckCircle2, Target, Calendar } from 'lucide-react';
+import { X, Printer, Sparkles, Building2, CheckCircle2, Target, Calendar } from 'lucide-react';
 import { DiagnosticResult } from '../../services/gemini';
 import { BUSINESS_AREAS } from '../../types';
 
