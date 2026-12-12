@@ -14,14 +14,19 @@ interface Feedback {
 const AdminFeedbackPanel: React.FC = () => {
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [moduleFilter, setModuleFilter] = useState('');
   const [userFilter, setUserFilter] = useState('');
 
   useEffect(() => {
     const fetchFeedbacks = async () => {
       setLoading(true);
-      const { data, error } = await supabase.rpc('get_platform_feedback');
-      if (!error && data) {
+      setError(null);
+      const { data, error: rpcError } = await supabase.rpc('get_platform_feedback');
+      if (rpcError) {
+        setError('No se pudo cargar el feedback: el RPC get_platform_feedback no está disponible o falló.');
+        console.error('get_platform_feedback error', rpcError);
+      } else if (data) {
         setFeedbacks(data as Feedback[]);
       }
       setLoading(false);
@@ -67,6 +72,11 @@ const AdminFeedbackPanel: React.FC = () => {
           onChange={e => setUserFilter(e.target.value)}
         />
       </div>
+      {error && (
+        <p role="alert" className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+          {error}
+        </p>
+      )}
       {loading ? (
         <div className="text-center text-gray-600">Cargando feedback...</div>
       ) : (

@@ -9,6 +9,7 @@ import {
   GuestWorkshopProgress,
   readGuestWorkshopProgress,
   readUserDiagnostic,
+  readUserProfile,
   writeGuestWorkshopProgress,
   writeUserDiagnostic
 } from '../utils/userScopedStorage';
@@ -29,20 +30,16 @@ import {
   Target,
   BarChart3
 } from 'lucide-react';
+import QuickWorkshop from '../components/interactive/QuickWorkshop';
+import QuickStartPanel from '../components/QuickStartPanel';
 
-const readProfile = () => {
-  try {
-    return JSON.parse(window.localStorage.getItem('escala:userProfile:v1') || '{}') as { 
-      nombre?: string; 
-      companyName?: string;
-      businessType?: string;
-      goals?: string;
-      description?: string;
-    };
-  } catch {
-    return {};
-  }
-};
+const readProfile = () => readUserProfile<{
+  nombre?: string;
+  companyName?: string;
+  businessType?: string;
+  goals?: string;
+  description?: string;
+}>();
 
 const compactPhaseDescription = (description: string) => {
   const firstParagraph = description.split('\n')[0].trim();
@@ -60,8 +57,17 @@ const GuestJourneyPage: React.FC = () => {
   const [profile] = useState(readProfile);
   const [progress, setProgress] = useState<GuestWorkshopProgress | null>(readGuestWorkshopProgress);
   const [activeTab, setActiveTab] = useState<'roadmap' | 'diagnosis' | 'workshop'>('roadmap');
+  const [showQuickStart, setShowQuickStart] = useState(false);
   const [activePhase, setActivePhase] = useState(0);
   const routeTrackRef = useRef<HTMLDivElement>(null);
+  const tabsRef = useRef<HTMLDivElement>(null);
+
+  const goToTab = (tab: 'roadmap' | 'diagnosis' | 'workshop') => {
+    setActiveTab(tab);
+    window.requestAnimationFrame(() => {
+      tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  };
 
   // Modal de guardado de cuenta
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -254,6 +260,14 @@ const GuestJourneyPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               type="button"
+              onClick={() => setShowQuickStart(value => !value)}
+              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-cyan-500/15 border border-cyan-400/30 text-cyan-300 font-bold text-xs"
+            >
+              <Target className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{showQuickStart ? 'Cerrar ruta rápida' : 'Ruta rápida'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => navigate('/pricing')}
               className="hidden sm:flex items-center gap-1.5 px-3 py-2 rounded-xl bg-violet-600/20 border border-violet-400/30 text-violet-300 font-bold text-xs hover:text-white transition-all"
             >
@@ -283,12 +297,25 @@ const GuestJourneyPage: React.FC = () => {
         </div>
       </header>
 
+      {showQuickStart && (
+        <div className="mx-auto max-w-6xl px-5 pt-2">
+          <div className="flex justify-center">
+            <QuickStartPanel
+              onDone={() => {
+                setShowQuickStart(false);
+                setDiagnostic(readUserDiagnostic<DiagnosticResult>(user?.id) || readUserDiagnostic<DiagnosticResult>(null));
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {/* Pestañas de Navegación Suave (Tabs Deslizables) */}
       <div className="mx-auto max-w-6xl px-5 pt-6">
-        <div className="flex border-b border-gray-800 gap-2 sm:gap-4 overflow-x-auto pb-1">
+        <div ref={tabsRef} className="flex border-b border-gray-800 gap-2 sm:gap-4 overflow-x-auto pb-1 scroll-mt-4">
           <button
             type="button"
-            onClick={() => setActiveTab('roadmap')}
+            onClick={() => goToTab('roadmap')}
             className={`flex items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold transition-all relative ${
               activeTab === 'roadmap' ? 'text-electric-blue bg-electric-blue/10' : 'text-gray-400 hover:text-gray-200'
             }`}
@@ -302,7 +329,7 @@ const GuestJourneyPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setActiveTab('diagnosis')}
+            onClick={() => goToTab('diagnosis')}
             className={`flex items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold transition-all relative ${
               activeTab === 'diagnosis' ? 'text-electric-blue bg-electric-blue/10' : 'text-gray-400 hover:text-gray-200'
             }`}
@@ -316,7 +343,7 @@ const GuestJourneyPage: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setActiveTab('workshop')}
+            onClick={() => goToTab('workshop')}
             className={`flex items-center gap-2 py-3 px-4 rounded-xl text-sm font-bold transition-all relative ${
               activeTab === 'workshop' ? 'text-electric-blue bg-electric-blue/10' : 'text-gray-400 hover:text-gray-200'
             }`}
@@ -430,7 +457,7 @@ const GuestJourneyPage: React.FC = () => {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setActiveTab('workshop');
+                              goToTab('workshop');
                             }}
                             className="text-xs font-bold text-electric-blue hover:underline inline-flex items-center gap-1"
                           >
@@ -549,6 +576,11 @@ const GuestJourneyPage: React.FC = () => {
                   {firstPhase?.description || diagnostic.mainChallenge}
                 </p>
               </div>
+
+              <QuickWorkshop
+                areaId={areaId}
+                onSummaryChange={(summary) => setResponse(prev => prev || summary)}
+              />
 
               <div className="p-5 rounded-2xl bg-dark-bg/80 border border-gray-800 space-y-3">
                 <label className="block text-sm font-bold text-white">

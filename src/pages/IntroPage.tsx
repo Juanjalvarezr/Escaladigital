@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { readUserDiagnostic } from '../utils/userScopedStorage';
 import { DiagnosticResult } from '../services/gemini';
+import QuickStartPanel from '../components/QuickStartPanel';
 
 const IntroPage: React.FC = () => {
   const navigate = useNavigate();
@@ -35,7 +36,7 @@ const IntroPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center p-4 overflow-hidden">
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-start sm:items-center justify-center p-4 py-10 overflow-y-auto">
       {/* Background animado */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 -left-4 w-72 h-72 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
@@ -144,6 +145,8 @@ const IntroPage: React.FC = () => {
               ¿Ya tienes cuenta? Inicia sesión aquí
             </button>
           </div>
+
+          <QuickStartPanel />
         </div>
       </div>
     </div>

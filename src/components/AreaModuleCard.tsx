@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from './SupabaseAuthProvider';
+import { TrendingUp } from 'lucide-react';
 
 interface AreaModuleCardProps {
   phase: string;
@@ -108,7 +109,7 @@ const AreaModuleCard: React.FC<AreaModuleCardProps> = ({ phase, description, pri
           <ul>
             {kpis.map((k, idx) => (
               <li key={idx} className="flex items-center mb-1">
-                <span className="mr-2 text-green-600">📊</span>
+                <span className="mr-2 text-green-600 flex items-center"><TrendingUp className="w-4 h-4" /></span>
                 <span className="text-gray-300 font-medium">{k.metric}</span>
                 <span className="ml-auto text-xs text-gray-400">Meta: {k.target}</span>
               </li>

@@ -36,6 +36,8 @@ const TeamPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'admin' | 'member'>('member');
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [inviteEmail, setInviteEmail] = useState<string | null>(null);
+  const [sendingEmail, setSendingEmail] = useState(false);
   const [status, setStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -114,8 +116,42 @@ const TeamPage: React.FC = () => {
     }
     const link = `${window.location.origin}/auth?invite=${token}&next=%2Fdashboard`;
     setInviteLink(link);
+    setInviteEmail(email.trim().toLowerCase());
     setStatus('Invitación creada. Comparte este enlace con la persona y dile que use el mismo correo.');
     setEmail('');
+  };
+
+  const sendInviteEmail = async () => {
+    if (!inviteLink || !inviteEmail || sendingEmail) return;
+    setSendingEmail(true);
+    setError(null);
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData.session?.access_token;
+      if (!token) throw new Error('Sesión no disponible');
+      const res = await fetch('/api/invite', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          email: inviteEmail,
+          link: inviteLink,
+          inviterName: user?.user_metadata?.display_name || user?.email || 'Un compañero',
+          companyName: user?.user_metadata?.company || undefined
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || 'No se pudo enviar el correo');
+      setStatus(`📧 Invitación enviada a ${inviteEmail}.`);
+    } catch (err: any) {
+      setError(err?.message === 'Email service not configured'
+        ? 'El servicio de correo no está configurado todavía. Comparte el enlace manualmente.'
+        : (err?.message || 'No se pudo enviar el correo. Comparte el enlace manualmente.'));
+    } finally {
+      setSendingEmail(false);
+    }
   };
 
   const copyInvite = async () => {
@@ -167,6 +203,14 @@ const TeamPage: React.FC = () => {
               <div className="mt-4 flex gap-2">
                 <input aria-label="Enlace de invitación" readOnly value={inviteLink} className="min-w-0 flex-1 rounded-lg border border-gray-600 bg-dark-bg px-3 py-2 text-sm" />
                 <button type="button" onClick={copyInvite} className="rounded-lg border border-gray-500 px-3 py-2">Copiar</button>
+                <button
+                  type="button"
+                  onClick={() => void sendInviteEmail()}
+                  disabled={sendingEmail}
+                  className="rounded-lg bg-cyan-600 px-3 py-2 font-semibold disabled:opacity-50"
+                >
+                  {sendingEmail ? 'Enviando…' : 'Enviar por correo'}
+                </button>
               </div>
             )}
           </form>

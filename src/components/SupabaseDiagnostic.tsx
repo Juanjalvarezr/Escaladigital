@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import React, { useState } from 'react';
 import { geminiService, DiagnosticResult } from '../services/gemini';
 import { useAuth } from './SupabaseAuthProvider';
@@ -13,15 +14,15 @@ const createLearningPath = async (
   businessType: string
 ) => {
   try {
-    console.log('🚀 Creando ruta de aprendizaje ultra personalizada...');
-    console.log(`📊 Contexto: ${businessType} - ${businessDescription}`);
+    logger.debug('createLearningPath: inicio');
+    logger.debug('createLearningPath: contexto', { businessType, businessDescription });
     
     // Para cada módulo recomendado, crear progreso inicial
     for (const moduleId of recommendedModules) {
       const area = BUSINESS_AREAS.find(a => a.id === moduleId);
       if (!area) continue;
 
-      console.log(`📚 Generando módulo: ${area.name}`);
+      logger.debug('createLearningPath: módulo', area.name);
 
       // Crear progreso del módulo
       const { error: progressError } = await supabase
@@ -45,7 +46,7 @@ const createLearningPath = async (
       await generateModuleLessons(userId, moduleId, area.name, businessDescription, businessType);
     }
 
-    console.log('✅ Ruta de aprendizaje ultra personalizada creada exitosamente');
+    logger.debug('createLearningPath: completada');
   } catch (error) {
     console.error('Error creating learning path:', error);
   }
@@ -72,7 +73,7 @@ const generateModuleLessons = async (
       const topic = lessonTopics[i];
       const lessonId = `${moduleId}_lesson_${i + 1}`;
 
-      console.log(`🔥 Generando lección ${i + 1}: ${topic}`);
+      logger.debug('generateModuleLessons: lección', i + 1, topic);
 
       // Generar contenido con IA ultra personalizado
       const lessonContent = await geminiService.generateLessonContent(
@@ -106,7 +107,7 @@ const generateModuleLessons = async (
       await new Promise(resolve => setTimeout(resolve, 1000));
     }
 
-    console.log(`✅ Lecciones ultra personalizadas generadas para ${moduleId}`);
+    logger.debug('generateModuleLessons: completado', moduleId);
   } catch (error) {
     console.error(`Error generating lessons for ${moduleId}:`, error);
   }
@@ -140,7 +141,7 @@ const SupabaseDiagnostic: React.FC<SupabaseDiagnosticProps> = ({ onComplete }) =
     setError('');
 
     try {
-      console.log('🤖 Iniciando análisis IA ultra personalizado...');
+      logger.debug('diagnóstico: iniciando análisis IA');
       
       const result = await geminiService.analyzeBusiness({
         description: `${businessDescription}\nÁreas que el emprendedor ya identifica: ${selectedAreas.join(', ')}`,
@@ -198,7 +199,7 @@ const SupabaseDiagnostic: React.FC<SupabaseDiagnosticProps> = ({ onComplete }) =
         await createLearningPath(user.id, enrichedResult.recommendedModules, businessDescription, enrichedResult.businessType);
       }
 
-      console.log('✅ Análisis completado. Generando contenido personalizado...');
+      logger.debug('diagnóstico: análisis completado');
       onComplete(enrichedResult);
     } catch (error) {
       console.error('Error in diagnostic:', error);

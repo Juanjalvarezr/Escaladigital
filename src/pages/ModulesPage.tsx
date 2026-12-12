@@ -2,7 +2,6 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BUSINESS_AREAS } from '../types';
 import { motion } from 'framer-motion';
-import { MobileBottomNavigation } from '../components/mobile/MobileBottomNavigation';
 
 const ModulesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -35,8 +34,6 @@ const ModulesPage: React.FC = () => {
         ))}
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <MobileBottomNavigation />
     </div>
   );
 };

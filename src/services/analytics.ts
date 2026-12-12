@@ -1,4 +1,5 @@
 import { supabase } from '../supabase';
+import { safeCallSoft } from '../utils/safeCall';
 
 type EventProperties = Record<string, any>;
 
@@ -25,7 +26,8 @@ export const analytics = {
     } = params;
 
     try {
-      await supabase.from('analytics_events').insert({
+      await safeCallSoft(async () => {
+        const res = await supabase.from('analytics_events').insert({
         company_id: companyId,
         user_id: userId ?? null,
         session_id: sessionId ?? null,
@@ -33,8 +35,10 @@ export const analytics = {
         event_properties: eventProperties ?? {},
         page_path: pagePath ?? null,
         referrer: referrer ?? null,
-        user_agent: userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : null)
-      });
+          user_agent: userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : null)
+        });
+        return res;
+      }, { label: 'analytics.trackEvent', timeoutMs: 8000, retries: 0 });
     } catch {
       // ignore
     }
@@ -52,15 +56,18 @@ export const analytics = {
     const { companyId, userId, toolKey, toolUrl, sourceType, sourceId, metadata } = params;
 
     try {
-      await supabase.from('tool_clicks').insert({
+      await safeCallSoft(async () => {
+        const res = await supabase.from('tool_clicks').insert({
         company_id: companyId,
         user_id: userId ?? null,
         tool_key: toolKey,
         tool_url: toolUrl ?? null,
         source_type: sourceType ?? null,
         source_id: sourceId ?? null,
-        metadata: metadata ?? {}
-      });
+          metadata: metadata ?? {}
+        });
+        return res;
+      }, { label: 'analytics.trackToolClick', timeoutMs: 8000, retries: 0 });
     } catch {
       // ignore
     }

@@ -1,6 +1,33 @@
 const API_KEY = process.env.GEMINI_API_KEY;
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-3.8-flash').split(',').map(s => s.trim()).filter(Boolean);
+const PROXY_SECRET = process.env.GEMINI_PROXY_SECRET;
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-3.5-flash';
+const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-flash-latest,gemini-2.5-flash,gemini-3.1-flash-lite').split(',').map(s => s.trim()).filter(Boolean);
+const MAX_PROMPT_LENGTH = 8000;
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQ = Number(process.env.GEMINI_RATE_MAX) || 20;
+const rateBuckets = new Map();
+
+function clientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  const ip = typeof fwd === 'string' ? fwd.split(',')[0].trim() : '';
+  return ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+}
+
+function rateLimit(ip) {
+  const now = Date.now();
+  const hits = (rateBuckets.get(ip) || []).filter(t => now - t < RATE_WINDOW_MS);
+  if (hits.length >= RATE_MAX_REQ) return false;
+  hits.push(now);
+  rateBuckets.set(ip, hits);
+  if (rateBuckets.size > 5000) {
+    for (const [k, v] of rateBuckets) {
+      const fresh = v.filter(t => now - t < RATE_WINDOW_MS);
+      if (fresh.length === 0) rateBuckets.delete(k);
+      else rateBuckets.set(k, fresh);
+    }
+  }
+  return true;
+}
 
 function normalizeModel(m) {
   return String(m || '').replace(/^models\//, '');
@@ -33,10 +60,23 @@ module.exports = async (req, res) => {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const { prompt } = req.body || {};
-  if (!prompt) return res.status(400).json({ error: 'prompt is required' });
+  if (!PROXY_SECRET || req.headers['x-escala-key'] !== PROXY_SECRET) {
+    return res.status(401).json({ error: 'Unauthorized' });
+  }
 
-  if (typeof prompt === 'string' && prompt.trim() === '__LOCAL_TEST__') {
+  if (!rateLimit(clientIp(req))) {
+    return res.status(429).json({ error: 'Too many requests' });
+  }
+
+  const { prompt } = req.body || {};
+  if (typeof prompt !== 'string' || !prompt.trim()) {
+    return res.status(400).json({ error: 'prompt is required' });
+  }
+  if (prompt.length > MAX_PROMPT_LENGTH) {
+    return res.status(413).json({ error: 'prompt too large' });
+  }
+
+  if (prompt.trim() === '__LOCAL_TEST__') {
     const sample = { businessType: 'retail', mainChallenge: 'ventas' };
     return res.json({ text: JSON.stringify(sample), parsed: sample });
   }

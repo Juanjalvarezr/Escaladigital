@@ -11,7 +11,7 @@ if (!isSupabaseConfigured) {
 }
 
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
+export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
@@ -34,27 +34,37 @@ export interface Database {
           industry?: string
           profile_json: Record<string, any>
           profile_version: number
+          plan_key?: string
+          seat_limit?: number
+          subscription_status?: string
           created_at: string
           updated_at: string
         }
         Insert: {
           id?: string
           name: string
-          industry?: string
+          industry?: string | null
           profile_json?: Record<string, any>
           profile_version?: number
+          plan_key?: string
+          seat_limit?: number
+          subscription_status?: string
           created_at?: string
           updated_at?: string
         }
         Update: {
           id?: string
           name?: string
-          industry?: string
+          industry?: string | null
           profile_json?: Record<string, any>
           profile_version?: number
+          plan_key?: string
+          seat_limit?: number
+          subscription_status?: string
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
       users: {
         Row: {
@@ -90,6 +100,7 @@ export interface Database {
           created_at?: string
           last_login?: string
         }
+        Relationships: []
       }
       company_members: {
         Row: {
@@ -116,6 +127,7 @@ export interface Database {
           areas?: string[]
           created_at?: string
         }
+        Relationships: []
       }
       user_progress: {
         Row: {
@@ -126,6 +138,7 @@ export interface Database {
           completion_percentage: number
           quiz_score?: number
           lessons_completed: string[]
+          action_response?: string | null
           last_accessed: string
           created_at: string
           updated_at: string
@@ -138,6 +151,7 @@ export interface Database {
           completion_percentage?: number
           quiz_score?: number
           lessons_completed?: string[]
+          action_response?: string | null
           last_accessed?: string
           created_at?: string
           updated_at?: string
@@ -150,10 +164,12 @@ export interface Database {
           completion_percentage?: number
           quiz_score?: number
           lessons_completed?: string[]
+          action_response?: string | null
           last_accessed?: string
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
       user_lessons: {
         Row: {
@@ -198,13 +214,19 @@ export interface Database {
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
       user_quizzes: {
         Row: {
           id: string
           user_id: string
           module_id: string
+          title?: string
+          description?: string
           questions: any[]
+          passing_score?: number
+          time_limit?: number
+          attempts_allowed?: number
           user_answers: number[]
           score: number
           passed: boolean
@@ -215,7 +237,12 @@ export interface Database {
           id?: string
           user_id: string
           module_id: string
+          title?: string
+          description?: string
           questions?: any[]
+          passing_score?: number
+          time_limit?: number
+          attempts_allowed?: number
           user_answers?: number[]
           score?: number
           passed?: boolean
@@ -226,13 +253,19 @@ export interface Database {
           id?: string
           user_id?: string
           module_id?: string
+          title?: string
+          description?: string
           questions?: any[]
+          passing_score?: number
+          time_limit?: number
+          attempts_allowed?: number
           user_answers?: number[]
           score?: number
           passed?: boolean
           completed_at?: string
           created_at?: string
         }
+        Relationships: []
       }
       user_diagnostics: {
         Row: {
@@ -241,6 +274,8 @@ export interface Database {
           business_type: string
           main_challenge: string
           business_description: string
+          executive_summary?: string | null
+          generation_source?: string
           scalability_roadmap: any[]
           recommended_modules: string[]
           created_at: string
@@ -250,7 +285,9 @@ export interface Database {
           user_id: string
           business_type?: string
           main_challenge?: string
-          business_description?: string
+          business_description?: string | null
+          executive_summary?: string | null
+          generation_source?: string
           scalability_roadmap?: any[]
           recommended_modules?: string[]
           created_at?: string
@@ -260,11 +297,14 @@ export interface Database {
           user_id?: string
           business_type?: string
           main_challenge?: string
-          business_description?: string
+          business_description?: string | null
+          executive_summary?: string | null
+          generation_source?: string
           scalability_roadmap?: any[]
           recommended_modules?: string[]
           created_at?: string
         }
+        Relationships: []
       }
       saved_lessons: {
         Row: {
@@ -285,6 +325,7 @@ export interface Database {
           lesson_id: string
           saved_at?: string
         }
+        Relationships: []
       }
       analytics_events: {
         Row: {
@@ -302,27 +343,28 @@ export interface Database {
         Insert: {
           id?: string
           company_id: string
-          user_id?: string
-          session_id?: string
+          user_id?: string | null
+          session_id?: string | null
           event_name: string
           event_properties?: Record<string, any>
-          page_path?: string
-          referrer?: string
-          user_agent?: string
+          page_path?: string | null
+          referrer?: string | null
+          user_agent?: string | null
           created_at?: string
         }
         Update: {
           id?: string
           company_id?: string
-          user_id?: string
-          session_id?: string
+          user_id?: string | null
+          session_id?: string | null
           event_name?: string
           event_properties?: Record<string, any>
-          page_path?: string
-          referrer?: string
-          user_agent?: string
+          page_path?: string | null
+          referrer?: string | null
+          user_agent?: string | null
           created_at?: string
         }
+        Relationships: []
       }
       tool_clicks: {
         Row: {
@@ -339,25 +381,26 @@ export interface Database {
         Insert: {
           id?: string
           company_id: string
-          user_id?: string
+          user_id?: string | null
           tool_key: string
-          tool_url?: string
-          source_type?: string
-          source_id?: string
+          tool_url?: string | null
+          source_type?: string | null
+          source_id?: string | null
           metadata?: Record<string, any>
           created_at?: string
         }
         Update: {
           id?: string
           company_id?: string
-          user_id?: string
+          user_id?: string | null
           tool_key?: string
-          tool_url?: string
-          source_type?: string
-          source_id?: string
+          tool_url?: string | null
+          source_type?: string | null
+          source_id?: string | null
           metadata?: Record<string, any>
           created_at?: string
         }
+        Relationships: []
       }
       company_profiles: {
         Row: {
@@ -408,6 +451,7 @@ export interface Database {
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
       learning_events: {
         Row: {
@@ -449,6 +493,7 @@ export interface Database {
           occurred_at?: string
           created_at?: string
         }
+        Relationships: []
       }
       business_processes: {
         Row: {
@@ -490,6 +535,57 @@ export interface Database {
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
+      }
+      // Tablas con esquema no versionado en este archivo: se tipan de forma
+      // permisiva para conservar el chequeo de nombres sin frenar el código.
+      profiles: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      user_settings: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      user_ai_content: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      process_academy_plans: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      ai_knowledge_repository: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      platform_admins: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      module_feedback: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
+      }
+      learning_content: {
+        Row: Record<string, any>
+        Insert: Record<string, any>
+        Update: Record<string, any>
+        Relationships: []
       }
       business_actions: {
         Row: {
@@ -543,13 +639,31 @@ export interface Database {
           created_at?: string
           updated_at?: string
         }
+        Relationships: []
       }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      get_platform_feedback: {
+        Args: Record<string, never>
+        Returns: {
+          id: string
+          user_id: string
+          module: string
+          checked: any
+          created_at: string
+        }[]
+      }
+      claim_company_invitation: { Args: Record<string, unknown>; Returns: any }
+      list_company_members: { Args: Record<string, unknown>; Returns: any }
+      list_company_invitations: { Args: Record<string, unknown>; Returns: any }
+      get_company_team_metrics: { Args: Record<string, unknown>; Returns: any }
+      remove_company_member: { Args: Record<string, unknown>; Returns: any }
+      update_company_member_role: { Args: Record<string, unknown>; Returns: any }
+      revoke_company_invitation: { Args: Record<string, unknown>; Returns: any }
+      create_company_invitation: { Args: Record<string, unknown>; Returns: any }
     }
     Enums: {
       [_ in never]: never

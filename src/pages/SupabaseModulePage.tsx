@@ -5,7 +5,7 @@ import { ModuleSidebar } from '../components/ModuleNavigation';
 import { InteractiveLessonView } from '../components/learning/InteractiveLessonView';
 import { SupabaseQuizView } from '../components/SupabaseQuizView';
 import ModuleView from '../components/ModuleView';
-import { BUSINESS_AREAS, MODULE_CATALOG, type AreaId } from '../types';
+import { BUSINESS_AREAS, MODULE_CATALOG, isModuleAvailable, type AreaId } from '../types';
 import { supabase } from '../supabase';
 import { analytics } from '../services/analytics';
 // Import all complete modules
@@ -58,6 +58,12 @@ const SupabaseModulePage: React.FC = () => {
 
     if (!module) {
       navigate(`/area/${normalizedAreaId}`);
+      return;
+    }
+
+    // Módulos del catálogo sin contenido curricular real → solo el primero está disponible
+    if (!isModuleAvailable(module.id)) {
+      navigate(`/area/${normalizedAreaId}`, { replace: true });
       return;
     }
 
@@ -514,12 +520,20 @@ const SupabaseModulePage: React.FC = () => {
 
             <div className="flex items-center space-x-3">
               {isCompleted && (
-                <div className="px-4 py-2 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
-                  <svg className="w-5 h-5 inline mr-2" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                  Módulo Completado
-                </div>
+                <>
+                  <button
+                    onClick={() => navigate(`/certificado/${moduleId}`)}
+                    className="px-4 py-2 bg-gradient-to-r from-amber-500/20 to-yellow-500/10 text-amber-300 rounded-lg border border-amber-500/40 hover:bg-amber-500/20 transition-colors text-sm font-medium"
+                  >
+                    🏅 Ver certificado
+                  </button>
+                  <div className="px-4 py-2 bg-green-500/20 text-green-400 rounded-lg border border-green-500/30">
+                    <svg className="w-5 h-5 inline mr-2" fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                    </svg>
+                    Módulo Completado
+                  </div>
+                </>
               )}
 
               {!isCompleted && (

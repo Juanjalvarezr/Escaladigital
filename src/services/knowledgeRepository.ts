@@ -1,5 +1,6 @@
 import { supabase } from '../supabase';
 import { LessonContent, QuizQuestion } from './gemini';
+import { safeCall } from '../utils/safeCall';
 
 export interface RepositoryTopic {
   id: string;
@@ -34,7 +35,7 @@ export const getKnowledgeRepositoryTopics = async (
   }
 
   try {
-    let query = supabase.from('ai_knowledge_repository').select('*').order('created_at', { ascending: false });
+    let query = supabase.from('ai_knowledge_repository').select('*').order('created_at', { ascending: false }).limit(200);
 
     if (nicheFilter && nicheFilter !== 'all') {
       query = query.ilike('niche', `%${nicheFilter}%`);
@@ -43,7 +44,8 @@ export const getKnowledgeRepositoryTopics = async (
       query = query.eq('area_id', areaFilter);
     }
 
-    const { data, error } = await query;
+    const remote = await safeCall(async () => query, { label: 'knowledge.list', timeoutMs: 12000, retries: 1 });
+    const { data, error } = remote ?? { data: null, error: null };
 
     if (!error && data && data.length > 0) {
       const remoteTopics: RepositoryTopic[] = data.map((item: any) => ({

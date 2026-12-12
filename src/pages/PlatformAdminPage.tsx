@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
-import { RepositoryTopic } from '../services/knowledgeRepository';
+import { getKnowledgeRepositoryTopics, RepositoryTopic } from '../services/knowledgeRepository';
+import { getCurriculumStats } from '../data/moduleLoader';
+import GrowthMetrics from '../components/admin/GrowthMetrics';
 
 type Summary = {
   company_count: number;
@@ -14,14 +17,8 @@ type CompanyInsight = {
   company_name: string;
   plan_key: string;
   seat_limit: number;
-  subscription_status: string;
   member_count: number;
-  pending_invitations: number;
-  active_members_30d: number;
   progress_percent: number;
-  completed_lessons: number;
-  completed_actions: number;
-  last_activity: string | null;
 };
 
 type Activity = {
@@ -42,7 +39,7 @@ type ContentMetrics = {
   progress_count: number;
 };
 
-type TabType = 'analytics' | 'repository' | 'impact' | 'companies';
+type TabType = 'analytics' | 'growth' | 'repository' | 'impact' | 'companies';
 
 const PlatformAdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('analytics');
@@ -64,59 +61,79 @@ const PlatformAdminPage: React.FC = () => {
     let mounted = true;
     const loadData = async () => {
       try {
-        // Queries directas a tablas existentes (sin RPCs)
-        const [usersRes, companiesRes, eventsRes, diagnosticsRes, progressRes] = await Promise.all([
+        const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        const [
+          usersRes, companiesRes, membersRes, progressRowsRes, eventsRes,
+          events30dRes, diagnosticsRes, progressCountRes, quizzesRes,
+          actionsDoneRes, processesRes, topics
+        ] = await Promise.all([
           supabase.from('users').select('id', { count: 'exact', head: true }),
-          supabase.from('companies').select('id as company_id, name as company_name, plan_key, seat_limit, subscription_status, created_at'),
+          supabase.from('companies').select('id, name, plan_key, seat_limit, subscription_status').order('created_at', { ascending: false }).limit(500),
+          supabase.from('company_members').select('company_id, user_id').limit(10000),
+          supabase.from('user_progress').select('user_id, completion_percentage').limit(10000),
           supabase.from('analytics_events').select('id, event_name, created_at, company_id, user_id').order('created_at', { ascending: false }).limit(20),
+          supabase.from('learning_events').select('id', { count: 'exact', head: true }).gte('occurred_at', since30d),
           supabase.from('user_diagnostics').select('id', { count: 'exact', head: true }),
-          supabase.from('user_progress').select('id', { count: 'exact', head: true })
+          supabase.from('user_progress').select('id', { count: 'exact', head: true }),
+          supabase.from('user_quizzes').select('id', { count: 'exact', head: true }),
+          supabase.from('business_actions').select('id', { count: 'exact', head: true }).eq('status', 'done'),
+          supabase.from('business_processes').select('id', { count: 'exact', head: true }),
+          getKnowledgeRepositoryTopics()
         ]);
+
+        [
+          ['users', usersRes], ['companies', companiesRes], ['members', membersRes],
+          ['progress', progressRowsRes], ['events', eventsRes], ['events30d', events30dRes],
+          ['diagnostics', diagnosticsRes], ['progressCount', progressCountRes],
+          ['quizzes', quizzesRes], ['actionsDone', actionsDoneRes], ['processes', processesRes]
+        ].forEach(([label, res]) => {
+          if ((res as { error?: unknown }).error) {
+            console.error(`Admin panel ${label} query error`, (res as { error?: unknown }).error);
+          }
+        });
+
+        // Miembros por empresa y mapa usuario → empresa
+        const members = membersRes.data ?? [];
+        const memberCountByCompany = new Map<string, number>();
+        const companyByUser = new Map<string, string>();
+        members.forEach((m) => {
+          memberCountByCompany.set(m.company_id, (memberCountByCompany.get(m.company_id) ?? 0) + 1);
+          companyByUser.set(m.user_id, m.company_id);
+        });
+
+        // Progreso promedio por empresa (vía user_progress de sus miembros)
+        const pctByCompany = new Map<string, { sum: number; n: number }>();
+        (progressRowsRes.data ?? []).forEach((p) => {
+          const cid = companyByUser.get(p.user_id);
+          if (!cid) return;
+          const agg = pctByCompany.get(cid) ?? { sum: 0, n: 0 };
+          agg.sum += p.completion_percentage ?? 0;
+          agg.n += 1;
+          pctByCompany.set(cid, agg);
+        });
+
+        const rawCompanies = companiesRes.data ?? [];
+        const companyList: CompanyInsight[] = rawCompanies.map((c) => {
+          const agg = pctByCompany.get(c.id);
+          return {
+            company_id: c.id,
+            company_name: c.name || 'Sin nombre',
+            plan_key: c.plan_key ?? 'free',
+            seat_limit: c.seat_limit ?? 0,
+            member_count: memberCountByCompany.get(c.id) ?? 0,
+            progress_percent: agg && agg.n > 0 ? Math.round(agg.sum / agg.n) : 0
+          };
+        });
+
+        const curriculum = getCurriculumStats();
 
         if (!mounted) return;
 
-        if (usersRes.error) {
-          console.error('Admin panel users query error', usersRes.error);
-        }
-        if (companiesRes.error) {
-          console.error('Admin panel companies query error', companiesRes.error);
-        }
-        if (eventsRes.error) {
-          console.error('Admin panel events query error', eventsRes.error);
-        }
-        if (diagnosticsRes.error) {
-          console.error('Admin panel diagnostics query error', diagnosticsRes.error);
-        }
-        if (progressRes.error) {
-          console.error('Admin panel progress query error', progressRes.error);
-        }
-
-        const userCount = usersRes.count ?? 0;
-        const companyList = ((companiesRes.data ?? []) as any[]).map((c) => ({
-          company_id: c.company_id ?? c.id,
-          company_name: c.company_name ?? c.name ?? 'Sin nombre',
-          plan_key: c.plan_key ?? 'free',
-          seat_limit: c.seat_limit ?? 0,
-          subscription_status: c.subscription_status ?? 'active',
-          member_count: 0,
-          pending_invitations: 0,
-          active_members_30d: 0,
-          progress_percent: 0,
-          completed_lessons: 0,
-          completed_actions: 0,
-          last_activity: null
-        }));
-        const eventCount30d = (eventsRes.data ?? []).filter((e) => {
-          const d = new Date(e.created_at);
-          const now = new Date();
-          return now.getTime() - d.getTime() < 30 * 24 * 60 * 60 * 1000;
-        }).length;
-
         setSummary({
           company_count: companyList.length,
-          user_count: userCount,
-          active_company_count: companyList.length,
-          event_count_30d: eventCount30d
+          user_count: usersRes.count ?? 0,
+          active_company_count: rawCompanies.filter((c) => !c.subscription_status || c.subscription_status === 'active').length,
+          event_count_30d: events30dRes.count ?? 0
         });
 
         setCompanies(companyList);
@@ -124,22 +141,22 @@ const PlatformAdminPage: React.FC = () => {
         setActivity((eventsRes.data ?? []).map(e => ({
           action: e.event_name,
           company_id: e.company_id,
-          actor_user_id: e.user_id,
+          actor_user_id: e.user_id ?? null,
           created_at: e.created_at,
           metadata: {}
         })));
 
         setContent({
-          modules_count: 0,
-          lessons_count: 0,
-          quizzes_count: 0,
-          processes_count: 0,
-          actions_completed_count: 0,
+          modules_count: curriculum.modules,
+          lessons_count: curriculum.lessons,
+          quizzes_count: quizzesRes.count ?? 0,
+          processes_count: processesRes.count ?? 0,
+          actions_completed_count: actionsDoneRes.count ?? 0,
           diagnostics_count: diagnosticsRes.count ?? 0,
-          progress_count: progressRes.count ?? 0
+          progress_count: progressCountRes.count ?? 0
         });
 
-        setTopics([]);
+        setTopics(topics);
       } catch (loadError) {
         if (mounted) setError(loadError instanceof Error ? loadError.message : 'No se pudo cargar el panel.');
       } finally {
@@ -187,18 +204,18 @@ const PlatformAdminPage: React.FC = () => {
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <a
-              href="/dashboard"
+            <Link
+              to="/dashboard"
               className="px-3.5 py-2 bg-dark-secondary hover:bg-gray-800 border border-gray-700 rounded-lg text-xs font-semibold text-gray-200 transition-all flex items-center gap-1.5"
             >
               👁️ Ver Dashboard Usuario
-            </a>
-            <a
-              href="/academia-procesos"
+            </Link>
+            <Link
+              to="/academia-procesos"
               className="px-3.5 py-2 bg-violet-600/20 hover:bg-violet-600/30 border border-violet-500/40 rounded-lg text-xs font-semibold text-violet-300 transition-all flex items-center gap-1.5"
             >
               🎓 Academia Procesos
-            </a>
+            </Link>
           </div>
         </div>
 
@@ -207,6 +224,7 @@ const PlatformAdminPage: React.FC = () => {
         <div className="flex items-center gap-2 mt-6 overflow-x-auto pb-2 border-b border-gray-800">
           {[
             { id: 'analytics', label: '📊 Muestreo & Retención', badge: summary?.user_count ? `${summary.user_count} Usuarios` : undefined },
+            { id: 'growth', label: '📈 Crecimiento & Embudo' },
             { id: 'repository', label: '🧠 Librería Mayor de IA', badge: `${topics.length} Temas` },
             { id: 'impact', label: '📈 Métricas & Quizzes', badge: content?.quizzes_count ? `${content.quizzes_count} Evaluaciones` : undefined },
             { id: 'companies', label: '🏢 Empresas & Equipos', badge: summary?.company_count ? `${summary.company_count} Empresas` : undefined }
@@ -276,6 +294,9 @@ const PlatformAdminPage: React.FC = () => {
                 </div>
               </div>
             )}
+
+            {/* PESTAÑA: CRECIMIENTO & EMBUDO */}
+            {activeTab === 'growth' && <GrowthMetrics />}
 
             {/* PESTAÑA 2: LIBRERÍA MAYOR DE CONOCIMIENTOS IA */}
             {activeTab === 'repository' && (

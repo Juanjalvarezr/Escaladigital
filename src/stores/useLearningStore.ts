@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { OutcomeRecord } from '../utils/outcomes';
 
 export interface Flashcard {
   id: string;
@@ -25,7 +26,7 @@ export interface Badge {
 
 export interface LearningTimeline {
   id: string;
-  type: 'lesson' | 'quiz' | 'badge' | 'streak';
+  type: 'lesson' | 'quiz' | 'badge' | 'streak' | 'action';
   label: string;
   areaId?: string;
   emoji: string;
@@ -64,7 +65,14 @@ export interface LearningState {
   // Retention & Spaced Repetition
   flashcards: Flashcard[];
   dailyChallengeCompleted: boolean;
+  // Adopción de contenido semanal (Fase C/D)
+  omittedTopics: Record<string, { at: string; areaId: string; alternative: string }>;
+  weeklyTopicViews: Record<string, { seenAt: string; completedAt?: string }>;
+  /** Resultados reales registrados por el usuario: clave = `${topicId}:${lessonId}`. */
+  outcomes: Record<string, OutcomeRecord>;
   completedActionItems: Record<string, boolean>; // key = `${lessonId}-${itemIndex}`
+  /** Items del Laboratorio completados: clave = `taller:{areaId}` | `sim:{areaId}` → ISO date. */
+  labCompletions: Record<string, string>;
 
   // Simulation History
   simulationScores: Record<string, number>;
@@ -76,6 +84,11 @@ export interface LearningState {
   saveSimulationScore: (simulatorId: string, score: number) => void;
   reviewFlashcard: (cardId: string, isCorrect: boolean) => void;
   completeDailyChallenge: () => void;
+  omitTopic: (topicId: string, areaId: string, alternative: string) => void;
+  markTopicViewed: (topicId: string) => void;
+  completeWeeklyTopic: (topicId: string) => void;
+  recordOutcome: (key: string, before: string, after: string, areaId?: string) => void;
+  completeLabItem: (key: string, label?: string) => void;
   getLevelInfo: (currentXp: number) => { level: number; title: string; nextLevelXp: number; badge: string };
   setBusinessProfile: (name: string, sector: string, challenge: string) => void;
   saveWeeklyCommitment: (lessonId: string, commitment: string) => void;
@@ -190,7 +203,11 @@ export const useLearningStore = create<LearningState>()(
       businessLevel: calculateLevel(0),
       flashcards: DEFAULT_FLASHCARDS,
       dailyChallengeCompleted: false,
+      omittedTopics: {},
+      weeklyTopicViews: {},
+      outcomes: {},
       completedActionItems: {},
+      labCompletions: {},
       simulationScores: {},
       businessName: '',
       sector: '',
@@ -305,6 +322,79 @@ export const useLearningStore = create<LearningState>()(
         set({ dailyChallengeCompleted: true });
         get().addXp(50, 'Reto del día completado');
         get().recordActivity();
+      },
+
+      omitTopic: (topicId: string, areaId: string, alternative: string) => {
+        set((state) => ({
+          omittedTopics: {
+            ...state.omittedTopics,
+            [topicId]: { at: new Date().toISOString(), areaId, alternative }
+          }
+        }));
+        get().addTimelineEvent({
+          type: 'lesson',
+          label: `Omisión registrada: ${areaId}`,
+          areaId,
+          emoji: '↪️',
+          date: new Date().toISOString()
+        });
+      },
+
+      markTopicViewed: (topicId: string) => {
+        set((state) => {
+          const existing = state.weeklyTopicViews[topicId];
+          if (existing) return state;
+          return {
+            weeklyTopicViews: {
+              ...state.weeklyTopicViews,
+              [topicId]: { seenAt: new Date().toISOString() }
+            }
+          };
+        });
+      },
+
+      completeWeeklyTopic: (topicId: string) => {
+        set((state) => ({
+          weeklyTopicViews: {
+            ...state.weeklyTopicViews,
+            [topicId]: {
+              seenAt: state.weeklyTopicViews[topicId]?.seenAt || new Date().toISOString(),
+              completedAt: new Date().toISOString()
+            }
+          }
+        }));
+      },
+
+      recordOutcome: (key: string, before: string, after: string, areaId?: string) => {
+        set((state) => ({
+          outcomes: {
+            ...state.outcomes,
+            [key]: { before, after, recordedAt: new Date().toISOString(), areaId }
+          }
+        }));
+        get().addXp(40, 'Resultado medible registrado');
+        get().addTimelineEvent({
+          type: 'action',
+          label: `Resultado registrado: ${before} → ${after}`,
+          areaId,
+          emoji: '📈',
+          date: new Date().toISOString()
+        });
+      },
+
+      completeLabItem: (key: string, label?: string) => {
+        const state = get();
+        if (state.labCompletions[key]) return; // ya registrado
+        set((s) => ({
+          labCompletions: { ...s.labCompletions, [key]: new Date().toISOString() }
+        }));
+        get().addTimelineEvent({
+          type: 'action',
+          label: `Laboratorio completado: ${label || key}`,
+          areaId: key.split(':')[1],
+          emoji: '🧪',
+          date: new Date().toISOString()
+        });
       },
 
       getLevelInfo: (currentXp: number) => calculateLevel(currentXp),

@@ -1,4 +1,5 @@
 // Utilidades de optimización de rendimiento y caché
+import { logger } from './logger';
 
 interface CacheItem {
   data: any;
@@ -154,7 +155,7 @@ export const measurePerformance = (name: string, fn: () => void): void => {
   const start = performance.now();
   fn();
   const end = performance.now();
-  console.log(`⚡ ${name}: ${(end - start).toFixed(2)}ms`);
+  logger.debug(`perf: ${name} ${(end - start).toFixed(2)}ms`);
 };
 
 // Preload de rutas críticas

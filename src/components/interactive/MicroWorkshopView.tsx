@@ -1,11 +1,20 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLearningStore } from '../../stores/useLearningStore';
+import { soundEffects } from '../../utils/soundEffects';
+import { useAuth } from '../SupabaseAuthProvider';
+import { completeLabItemUnified } from '../../services/labProgress';
+import {
+  migrateLegacyKeyGroup,
+  migrateLegacyStorageKey,
+  workshopAreaDoneStorageKey,
+  workshopStorageKey,
+} from '../../utils/userScopedStorage';
 
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  TYPES                                                                      */
 /* ────────────────────────────────────────────────────────────────────────── */
-interface WorkshopConfig {
+export interface WorkshopConfig {
   title: string;
   emoji: string;
   accent: string;
@@ -33,7 +42,7 @@ interface MicroWorkshopViewProps {
 /* ────────────────────────────────────────────────────────────────────────── */
 /*  WORKSHOP DATA POR ÁREA                                                     */
 /* ────────────────────────────────────────────────────────────────────────── */
-const WORKSHOP_CONFIG: Record<string, WorkshopConfig> = {
+export const WORKSHOP_CONFIG: Record<string, WorkshopConfig> = {
   finance: {
     title: 'Taller: Construye tu Tablero de Flujo de Caja',
     emoji: '💰',
@@ -491,23 +500,48 @@ export const MicroWorkshopView: React.FC<MicroWorkshopViewProps> = ({
   onComplete,
 }) => {
   const { addXp } = useLearningStore();
+  const { user } = useAuth();
   const cfg = WORKSHOP_CONFIG[areaId] || WORKSHOP_CONFIG['default'];
 
   const [tab, setTab] = useState<'guide' | 'video' | 'exercise' | 'resources'>('guide');
   const [exerciseText, setExerciseText] = useState('');
   const [submitted, setSubmitted] = useState(false);
   const [wordCount, setWordCount] = useState(0);
+  const [checkedSteps, setCheckedSteps] = useState<number[]>([]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
 
   // Restore saved exercise from localStorage
-  const storageKey = `workshop-${lessonId}`;
+  const storageKey = workshopStorageKey(lessonId);
+  // Clave compartida por área: un taller completado en el Laboratorio cuenta
+  // como completado dentro de cualquier lección del mismo pilar (y viceversa).
+  const areaDoneKey = workshopAreaDoneStorageKey(areaId);
   useEffect(() => {
+    // Migración única de keys antiguas sin prefijo `escala:` (idempotente).
+    migrateLegacyKeyGroup(workshopStorageKey(lessonId), `workshop-${lessonId}`, ['', '-steps', '-done']);
+    migrateLegacyStorageKey(areaDoneKey, `workshop-area-${areaId}-done`);
     const saved = localStorage.getItem(storageKey);
     if (saved) {
       setExerciseText(saved);
       setWordCount(saved.trim().split(/\s+/).filter(Boolean).length);
     }
-  }, [storageKey]);
+    try {
+      const savedSteps = localStorage.getItem(`${storageKey}-steps`);
+      if (savedSteps) setCheckedSteps(JSON.parse(savedSteps));
+    } catch {}
+  }, [storageKey, areaDoneKey, lessonId, areaId]);
+
+  const toggleStep = (stepIdx: number) => {
+    setCheckedSteps((prev) => {
+      const exists = prev.includes(stepIdx);
+      const next = exists ? prev.filter((i) => i !== stepIdx) : [...prev, stepIdx];
+      if (!exists) soundEffects.playSuccess();
+      else soundEffects.playTap();
+      try {
+        localStorage.setItem(`${storageKey}-steps`, JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const handleExerciseChange = (v: string) => {
     setExerciseText(v);
@@ -538,17 +572,68 @@ export const MicroWorkshopView: React.FC<MicroWorkshopViewProps> = ({
     addXp(10, 'Plantilla impresa');
   };
 
+  const handleDownloadTextTemplate = () => {
+    const lines = [
+      `${cfg.template.name}`,
+      '='.repeat(cfg.template.name.length),
+      '',
+      ...cfg.template.sections.flatMap((s) => [s.title.toUpperCase(), s.content, ''])
+    ];
+    const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${cfg.template.name.replace(/\s+/g, '-')}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addXp(10, 'Plantilla de texto descargada');
+  };
+
+  const handleDownloadCsvTemplate = () => {
+    soundEffects.playSuccess();
+    const escapeCsv = (val: string) => `"${String(val).replace(/"/g, '""')}"`;
+    const rows = [
+      ['Sección', 'Contenido / Guía', 'Tu Valor / Estado'],
+      ...cfg.template.sections.map((s) => [s.title, s.content.replace(/\n/g, ' | '), 'Pendiente'])
+    ];
+    const csvContent = '\uFEFF' + rows.map((r) => r.map(escapeCsv).join(',')).join('\n');
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${cfg.template.name.replace(/\s+/g, '-')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addXp(10, 'Plantilla Excel/CSV descargada');
+  };
+
   const handleSubmitExercise = () => {
     if (wordCount < 15) return;
     setSubmitted(true);
     addXp(80, 'Ejercicio del MicroTaller completado');
     localStorage.setItem(`${storageKey}-done`, 'true');
+    localStorage.setItem(areaDoneKey, 'true');
+
+    // Progreso unificado del Laboratorio (store local + Supabase si hay sesión)
+    completeLabItemUnified(
+      user,
+      areaId,
+      'taller',
+      cfg.title,
+      lessonId.startsWith('lab-') ? 'laboratory' : 'lesson'
+    );
+
     setTimeout(() => {
       onComplete();
     }, 2800);
   };
 
-  const alreadyDone = localStorage.getItem(`${storageKey}-done`) === 'true';
+  const alreadyDone =
+    localStorage.getItem(`${storageKey}-done`) === 'true' ||
+    localStorage.getItem(areaDoneKey) === 'true' ||
+    // Fallback a keys legacy hasta que el efecto de migración las mueva.
+    localStorage.getItem(`workshop-${lessonId}-done`) === 'true' ||
+    localStorage.getItem(`workshop-area-${areaId}-done`) === 'true';
 
   const TABS = [
     { id: 'guide' as const, label: 'Guía Paso a Paso', icon: '📋' },
@@ -623,21 +708,43 @@ export const MicroWorkshopView: React.FC<MicroWorkshopViewProps> = ({
               <p className="text-sm text-gray-300 leading-relaxed">
                 Sigue este proceso probado paso a paso para transformar el conocimiento en acción real en tu negocio:
               </p>
-              <ol className="space-y-3">
-                {cfg.exercise.steps.map((step, i) => (
-                  <li
-                    key={i}
-                    className="flex items-start space-x-3 p-3 bg-dark-tertiary/50 rounded-xl border border-gray-700/60"
-                  >
-                    <span
-                      className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-white flex-shrink-0"
-                      style={{ background: cfg.accent }}
-                    >
-                      {i + 1}
-                    </span>
-                    <span className="text-sm text-gray-200">{step}</span>
-                  </li>
-                ))}
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold uppercase tracking-wider text-gray-400">
+                  Checklist de Ejecución
+                </span>
+                <span className="font-bold text-emerald-400">
+                  {checkedSteps.length}/{cfg.exercise.steps.length} completados
+                </span>
+              </div>
+              <ol className="space-y-2.5">
+                {cfg.exercise.steps.map((step, i) => {
+                  const done = checkedSteps.includes(i);
+                  return (
+                    <li key={i}>
+                      <button
+                        type="button"
+                        onClick={() => toggleStep(i)}
+                        className={`w-full text-left flex items-start space-x-3 p-3.5 rounded-xl border transition-all ${
+                          done
+                            ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-100'
+                            : 'bg-dark-tertiary/50 border-gray-700/60 hover:border-gray-500 text-gray-200'
+                        }`}
+                      >
+                        <span
+                          className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-white flex-shrink-0 transition-colors ${
+                            done ? 'bg-emerald-500' : ''
+                          }`}
+                          style={!done ? { background: cfg.accent } : undefined}
+                        >
+                          {done ? '✓' : i + 1}
+                        </span>
+                        <span className={`text-sm leading-relaxed ${done ? 'line-through opacity-80' : ''}`}>
+                          {step}
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ol>
 
               {/* Download / print template buttons */}
@@ -660,6 +767,26 @@ export const MicroWorkshopView: React.FC<MicroWorkshopViewProps> = ({
                 >
                   <span>🖨️</span>
                   <span>Imprimir / PDF</span>
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={handleDownloadCsvTemplate}
+                  className="flex items-center justify-center space-x-2 px-4 py-3 rounded-xl text-sm font-bold text-emerald-300 border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 transition-all"
+                  title="Descargar plantilla editable para Excel (.CSV)"
+                >
+                  <span>📊</span>
+                  <span>Excel (.CSV)</span>
+                </motion.button>
+                <motion.button
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  onClick={handleDownloadTextTemplate}
+                  className="flex items-center justify-center space-x-2 px-4 py-3 rounded-xl text-sm font-bold text-gray-300 border border-gray-700 hover:border-cyan-400/60 hover:text-cyan-300 transition-all"
+                  title="Descargar plantilla en texto plano"
+                >
+                  <span>📄</span>
+                  <span className="hidden sm:inline">.TXT</span>
                 </motion.button>
               </div>
 

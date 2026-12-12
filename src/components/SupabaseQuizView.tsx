@@ -4,6 +4,8 @@ import { supabase } from '../supabase';
 import { Quiz, getQuizById, calculateScore, hasPassedQuiz } from '../data/quizzes';
 import { geminiService } from '../services/gemini';
 import { getCompanyIdForUser, recordLearningEvent } from '../services/learningEvents';
+import { motion, AnimatePresence } from 'framer-motion';
+import { soundEffects } from '../utils/soundEffects';
 
 interface SupabaseQuizViewProps {
   moduleId: string;
@@ -150,6 +152,11 @@ export const SupabaseQuizView: React.FC<SupabaseQuizViewProps> = ({ moduleId, on
       );
       const score = calculateScore(quiz, answers);
       const passed = hasPassedQuiz(score, quiz.passingScore);
+      if (passed) {
+        soundEffects.playCelebration();
+      } else {
+        soundEffects.playIncorrect();
+      }
 
       void recordLearningEvent({
         companyId: getCompanyIdForUser(user),
@@ -444,42 +451,56 @@ export const SupabaseQuizView: React.FC<SupabaseQuizViewProps> = ({ moduleId, on
           })}
         </div>
 
-        {/* Question */}
-        <div className="p-4 sm:p-6">
-          <h3 className="text-lg sm:text-xl font-bold text-white mb-6 leading-relaxed">
-            {question.question}
-          </h3>
+        {/* Question with Animated Transition */}
+        <div className="p-4 sm:p-6 overflow-hidden">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentQuestion}
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              transition={{ duration: 0.25, ease: 'easeOut' }}
+            >
+              <h3 className="text-lg sm:text-xl font-black text-white mb-6 leading-relaxed">
+                {question.question}
+              </h3>
 
-          <div className="space-y-3">
-            {question.options?.map((option, index) => {
-              const isSelected = selectedAnswers[currentQuestion] === index;
-              return (
-                <button
-                  key={index}
-                  type="button"
-                  onClick={() => handleAnswerSelect(index)}
-                  className={`w-full p-4 text-left rounded-xl border-2 transition-all flex items-center space-x-3.5 ${
-                    isSelected
-                      ? 'border-violet bg-violet/15 shadow-md shadow-violet/10'
-                      : 'border-gray-700 bg-dark-tertiary/40 hover:border-gray-600 hover:bg-dark-tertiary'
-                  }`}
-                >
-                  <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
-                    isSelected
-                      ? 'border-violet bg-violet'
-                      : 'border-gray-500'
-                  }`}>
-                    {isSelected && (
-                      <div className="w-1.5 h-1.5 bg-white rounded-full"></div>
-                    )}
-                  </div>
-                  <span className={`text-sm sm:text-base ${isSelected ? 'text-white font-medium' : 'text-gray-300'}`}>
-                    {option}
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+              <div className="space-y-3">
+                {question.options?.map((option, index) => {
+                  const isSelected = selectedAnswers[currentQuestion] === index;
+                  return (
+                    <motion.button
+                      key={index}
+                      type="button"
+                      whileHover={{ scale: 1.01 }}
+                      whileTap={{ scale: 0.99 }}
+                      onClick={() => handleAnswerSelect(index)}
+                      className={`w-full p-4 text-left rounded-2xl border-2 transition-all flex items-center space-x-3.5 ${
+                        isSelected
+                          ? 'border-violet bg-violet/20 shadow-lg shadow-violet/20 text-white'
+                          : 'border-gray-700 bg-dark-tertiary/40 hover:border-gray-600 hover:bg-dark-tertiary text-gray-300'
+                      }`}
+                    >
+                      <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center flex-shrink-0 ${
+                        isSelected
+                          ? 'border-violet bg-violet text-white'
+                          : 'border-gray-500'
+                      }`}>
+                        {isSelected ? (
+                          <div className="w-2 h-2 bg-white rounded-full"></div>
+                        ) : (
+                          <span className="text-[11px] font-bold text-gray-400">{String.fromCharCode(65 + index)}</span>
+                        )}
+                      </div>
+                      <span className={`text-sm sm:text-base font-medium ${isSelected ? 'text-white font-bold' : 'text-gray-300'}`}>
+                        {option}
+                      </span>
+                    </motion.button>
+                  );
+                })}
+              </div>
+            </motion.div>
+          </AnimatePresence>
         </div>
 
         {/* Missing answers alert on final question */}

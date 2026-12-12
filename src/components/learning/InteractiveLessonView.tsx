@@ -13,8 +13,17 @@ import { supabase } from '../../supabase';
 import { useAuth } from '../SupabaseAuthProvider';
 import { getYouTubeResources } from '../../data/youtubeResources';
 import { getCompanyIdForUser, recordLearningEvent } from '../../services/learningEvents';
-import { getLessonData } from '../../data/moduleLoader';
-import { LESSONS_PER_MODULE } from '../../data/courseConfig';
+import { getLessonData, getCheckpointHint, getModuleContent, getModulePosition } from '../../data/moduleLoader';
+import { AppliedToBusinessCard } from '../ui/AppliedToBusinessCard';
+import { MetricGoal } from '../ui/MetricGoal';
+import { getEmbeddedTopicsSync } from '../../services/contentRepository';
+import { resolveBusinessContext } from '../../utils/businessContext';
+import { PrincipleSimulator } from '../interactive/PrincipleSimulator';
+import { resolveSimulatorPreset } from '../../data/simulatorPresets';
+import { TransformationCard } from './TransformationCard';
+import { LessonQuickTakeaway } from './LessonQuickTakeaway';
+import { soundEffects } from '../../utils/soundEffects';
+import { completeLabItemUnified } from '../../services/labProgress';
 
 interface InteractiveLessonViewProps {
   moduleId: string;
@@ -40,7 +49,8 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
   const { user } = useAuth();
   const {
     addXp, toggleActionItem, completedActionItems, recordActivity,
-    businessName, sector, checkAndUnlockBadges, addTimelineEvent
+    businessName, sector, mainChallenge, checkAndUnlockBadges, addTimelineEvent,
+    omitTopic, markTopicViewed, completeWeeklyTopic, omittedTopics
   } = useLearningStore();
 
   const [activeStep, setActiveStep] = useState<number>(0); // 0: Concepto, 1: Checkpoint, 2: Simulador, 3: Misiones, 4: MicroTaller, 5: Reflexión
@@ -48,8 +58,31 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
   const [showCompletionScreen, setShowCompletionScreen] = useState(false);
   const [checkpoint1Answer, setCheckpoint1Answer] = useState<number | null>(null);
   const [checkpoint1Feedback, setCheckpoint1Feedback] = useState<string | null>(null);
+  const [checkpointAttempts, setCheckpointAttempts] = useState(0);
+  const [checkpointHintVisible, setCheckpointHintVisible] = useState(false);
   const [isCompleted, setIsCompleted] = useState(false);
   const [workshopDone, setWorkshopDone] = useState(false);
+
+  const goToStep = (step: number) => {
+    soundEffects.playStep();
+    setActiveStep(step);
+  };
+
+  // Completar el simulador dentro de la lección cuenta igual que en el Laboratorio.
+  const handleSimulatorDone = () => {
+    completeLabItemUnified(user, cleanArea, 'simulador', 'Simulador del área', 'lesson');
+    setActiveStep(3);
+  };
+
+  const handleToggleAction = (key: string) => {
+    const isCurrentlyChecked = Boolean(completedActionItems[key]);
+    if (!isCurrentlyChecked) {
+      soundEffects.playSuccess();
+    } else {
+      soundEffects.playTap();
+    }
+    toggleActionItem(key);
+  };
 
   const cleanArea = useMemo(() => {
     return (areaId || moduleId?.split('-')[0] || 'management').toLowerCase().trim();
@@ -60,10 +93,77 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
   const isMarketing = cleanArea === 'marketing' || moduleId.includes('marketing');
   const youtubeResources = useMemo(() => getYouTubeResources(cleanArea), [cleanArea]);
 
+  // Contenido adaptado al negocio (Fase C): funciona con o sin datos de empresa.
+  const businessContext = useMemo(
+    () => resolveBusinessContext({ businessName, sector, mainChallenge }),
+    [businessName, sector, mainChallenge]
+  );
+  const weeklyTopic = useMemo(
+    () => getEmbeddedTopicsSync().find(topic => topic.areaId === cleanArea) || getEmbeddedTopicsSync()[0],
+    [cleanArea]
+  );
+  const topicKey = weeklyTopic.id;
+  const isOmitted = Boolean(omittedTopics[topicKey]);
+  const simulatorPreset = useMemo(() => resolveSimulatorPreset(sector), [sector]);
+
   // Carga enriquecida del currículo real
   const lessonData = useMemo(() => {
     return getLessonData(cleanArea, moduleId, lessonId);
   }, [cleanArea, moduleId, lessonId]);
+
+  const totalLessonsInModule = useMemo(
+    () => Math.max(1, getModuleContent(cleanArea, moduleId).lessons.length),
+    [cleanArea, moduleId]
+  );
+
+  const modulePosition = useMemo(
+    () => getModulePosition(moduleId, cleanArea),
+    [moduleId, cleanArea]
+  );
+
+  // Registro de vista del tema semanal (adopción)
+  useEffect(() => {
+    markTopicViewed(topicKey);
+  }, [topicKey, markTopicViewed]);
+
+  // Reiniciar el checkpoint al cambiar de lección
+  useEffect(() => {
+    setActiveStep(0);
+    setCheckpoint1Answer(null);
+    setCheckpoint1Feedback(null);
+    setCheckpointAttempts(0);
+    setCheckpointHintVisible(false);
+  }, [lessonId, moduleId]);
+
+  const handleOmitTopic = () => {
+    omitTopic(
+      topicKey,
+      cleanArea,
+      `Revisar ${cleanArea} desde un área vecina; alternativa sugerida en la tarjeta.`
+    );
+  };
+
+  const appliedCards = (compact: boolean) => (
+    <div className={compact ? 'space-y-3' : 'space-y-4'}>
+      <AppliedToBusinessCard
+        areaId={cleanArea}
+        context={businessContext}
+        lessonTitle={lessonData.title}
+        omitted={isOmitted}
+        onOmit={handleOmitTopic}
+        compact={compact}
+      />
+      <MetricGoal
+        metric={weeklyTopic.exercise.metric || `Resultado medible en ${cleanArea}`}
+        unit={weeklyTopic.exercise.unit}
+        target={weeklyTopic.exercise.target}
+        current={0}
+        note={`Semana ${weeklyTopic.week} · ${weeklyTopic.exercise.id}`}
+        recordKey={`${topicKey}:${lessonId}`}
+        areaId={cleanArea}
+      />
+    </div>
+  );
 
   // Verificar si la lección ya había sido completada previamente
   useEffect(() => {
@@ -95,17 +195,27 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
   }, [user, moduleId, lessonId]);
 
   const handleCheckpoint1Select = (idx: number) => {
+    if (checkpoint1Answer === lessonData.checkpoint.correct) return;
+
     setCheckpoint1Answer(idx);
     if (idx === lessonData.checkpoint.correct) {
+      soundEffects.playSuccess();
+      const xp = checkpointAttempts > 0 ? 15 : 30;
+      addXp(xp, 'Active Recall Checkpoint superado');
       setCheckpoint1Feedback(`✅ ${lessonData.checkpoint.explanation}`);
-      addXp(30, 'Active Recall Checkpoint superado');
+      setCheckpointHintVisible(false);
     } else {
-      setCheckpoint1Feedback('❌ No exactamente. Revisa el concepto y vuelve a intentar.');
+      soundEffects.playIncorrect();
+      setCheckpointAttempts(attempts => attempts + 1);
+      setCheckpointHintVisible(true);
+      setCheckpoint1Feedback(`❌ Aún no. ${getCheckpointHint(cleanArea, lessonData.checkpoint)}`);
     }
   };
 
   const handleFinishLesson = async () => {
     if (isCompleted) return;
+    soundEffects.playCelebration();
+    completeWeeklyTopic(topicKey);
     setIsCompleted(true);
     setShowCelebration(true);
     addXp(100, 'Lección Interactiva completada');
@@ -127,7 +237,24 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
       if (localKey) localCount = parseInt(window.localStorage.getItem(localKey) || '0', 10) + 1;
       if (localKey) window.localStorage.setItem(localKey, String(localCount));
     } catch { /* ignore */ }
-    checkAndUnlockBadges(localCount, 0);
+
+    // Áreas con progreso registrado (claves escala:progress:{userId}:{moduleId})
+    // más el área actual, para que 'scaler'/'scalable-biz' puedan desbloquearse.
+    let completedAreas = 0;
+    try {
+      const prefix = user ? `escala:progress:${user.id}:` : null;
+      const areas = new Set<string>([cleanArea]);
+      if (prefix) {
+        for (let i = 0; i < window.localStorage.length; i++) {
+          const key = window.localStorage.key(i);
+          if (key && key.startsWith(prefix)) {
+            areas.add(key.slice(prefix.length).split('-')[0]);
+          }
+        }
+      }
+      completedAreas = areas.size;
+    } catch { /* ignore */ }
+    checkAndUnlockBadges(localCount, completedAreas);
 
     // Show personalized completion screen before calling onComplete
     setTimeout(() => setShowCompletionScreen(true), 400);
@@ -148,7 +275,7 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
             : [];
 
         const updatedLessons = Array.from(new Set([...prevLessons, lessonId]));
-        const completionPercentage = Math.min(100, Math.round((updatedLessons.length / LESSONS_PER_MODULE) * 100));
+        const completionPercentage = Math.min(100, Math.round((updatedLessons.length / totalLessonsInModule) * 100));
         const status = completionPercentage >= 100 ? 'completed' : 'in_progress';
 
         await supabase.from('user_progress').upsert({
@@ -217,7 +344,26 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
   }, [cleanArea, sector, businessName]);
 
   return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="max-w-4xl mx-auto px-4 py-8 pb-28">
+      {/* Fases visibles: 6 pasos internos agrupados en 3 fases */}
+      <div className="mb-5 grid grid-cols-3 gap-2">
+        {['Entiende', 'Practica', 'Aplica hoy'].map((label, index) => {
+          const active = (activeStep <= 1 ? 0 : activeStep === 2 ? 1 : 2) === index;
+          const target = index === 0 ? 0 : index === 1 ? 2 : 3;
+          return (
+            <button
+              key={label}
+              onClick={() => setActiveStep(target > 0 && checkpoint1Answer !== lessonData.checkpoint.correct ? 1 : target)}
+              className={`py-2 rounded-xl border text-[11px] font-bold transition-all ${
+                active ? 'border-electric-blue bg-electric-blue/15 text-electric-blue' : 'border-gray-800 text-gray-500'
+              }`}
+            >
+              {index + 1}. {label}
+            </button>
+          );
+        })}
+      </div>
+
       {/* Confetti Celebration */}
       <ConfettiCelebration
         trigger={showCelebration}
@@ -230,8 +376,8 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
         show={showCompletionScreen}
         lessonTitle={lessonData.title}
         areaId={cleanArea}
-        moduleNumber={1}
-        totalModules={LESSONS_PER_MODULE}
+        moduleNumber={modulePosition.number}
+        totalModules={modulePosition.total}
         onDone={() => { setShowCompletionScreen(false); onComplete(); }}
       />
 
@@ -285,9 +431,16 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
       </div>
 
       {/* Visual Step Journey (replaces flat tabs) */}
+      <LessonQuickTakeaway
+        title={lessonData.title}
+        summary={lessonData.summary}
+        keyPoints={lessonData.keyPoints}
+        areaName={cleanArea.toUpperCase()}
+      />
+
       <LessonProgressJourney
         activeStep={activeStep}
-        onStepClick={setActiveStep}
+        onStepClick={goToStep}
         workshopDone={workshopDone}
       />
 
@@ -358,6 +511,14 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
               </p>
             </div>
 
+            <TransformationCard
+              areaId={cleanArea}
+              lessonTitle={lessonData.title}
+              businessName={businessName}
+            />
+
+            {appliedCards(false)}
+
             <div className="bg-dark-secondary border border-red-500/30 rounded-2xl p-6">
               <div className="flex items-start justify-between gap-4 mb-4">
                 <div>
@@ -392,7 +553,7 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
             </div>
 
             <button
-              onClick={() => setActiveStep(1)}
+              onClick={() => goToStep(1)}
               className="w-full py-3.5 bg-gradient-to-r from-electric-blue to-violet text-white font-bold rounded-xl hover:opacity-95 transition-all text-sm flex items-center justify-center space-x-2 shadow-lg"
             >
               <span>Continuar al Checkpoint de Aprendizaje</span>
@@ -427,15 +588,14 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
 
             <div className="space-y-3">
               {lessonData.checkpoint.options.map((opt, i) => {
+                const solved = checkpoint1Answer === lessonData.checkpoint.correct;
                 let btnStyle = 'border-gray-700 hover:border-gray-500 bg-dark-bg/60 text-gray-300';
-                if (checkpoint1Answer !== null) {
-                  if (i === lessonData.checkpoint.correct) {
-                    btnStyle = 'border-emerald-500 bg-emerald-500/20 text-emerald-200 font-semibold';
-                  } else if (i === checkpoint1Answer) {
-                    btnStyle = 'border-red-500 bg-red-500/20 text-red-200';
-                  } else {
-                    btnStyle = 'opacity-30 border-gray-800 text-gray-500';
-                  }
+                if (solved) {
+                  btnStyle = i === lessonData.checkpoint.correct
+                    ? 'border-emerald-500 bg-emerald-500/20 text-emerald-200 font-semibold'
+                    : 'opacity-30 border-gray-800 text-gray-500';
+                } else if (i === checkpoint1Answer) {
+                  btnStyle = 'border-red-500 bg-red-500/20 text-red-200';
                 }
 
                 return (
@@ -463,9 +623,15 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
               </motion.div>
             )}
 
+            {checkpointHintVisible && checkpoint1Answer !== lessonData.checkpoint.correct && (
+              <div className="text-[10px] text-gray-500">
+                Intento {checkpointAttempts}. Puedes volver a elegir; la respuesta correcta aún no se revela.
+              </div>
+            )}
+
             {checkpoint1Answer === lessonData.checkpoint.correct && (
               <button
-                onClick={() => setActiveStep(2)}
+                onClick={() => goToStep(2)}
                 className="w-full py-3.5 bg-gradient-to-r from-emerald-500 to-electric-blue text-white font-bold rounded-xl transition-all text-sm flex items-center justify-center space-x-2"
               >
                 <span>¡Excelente! Entrar al Simulador Práctico</span>
@@ -484,11 +650,11 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
             className="space-y-6"
           >
             {isFinance ? (
-              <FinanceMarginSimulator onCompleted={() => setActiveStep(3)} />
+              <FinanceMarginSimulator onCompleted={handleSimulatorDone} />
             ) : isSales ? (
-              <SalesObjectionSimulator onComplete={() => setActiveStep(3)} />
+              <SalesObjectionSimulator onComplete={handleSimulatorDone} />
             ) : isMarketing ? (
-              <MarketingROISimulator onComplete={() => setActiveStep(3)} />
+              <MarketingROISimulator onComplete={handleSimulatorDone} />
             ) : (
               <div className="bg-dark-secondary border border-gray-800 rounded-2xl p-6">
                 <div className="flex items-center space-x-2 mb-4">
@@ -498,6 +664,7 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
                 <p className="text-sm text-gray-300 mb-6">
                   El simulador te guía para aislar la fuga de tiempo más costosa de tu semana:
                 </p>
+                <PrincipleSimulator preset={simulatorPreset} onCompleted={handleSimulatorDone} />
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
                   <div className="bg-dark-tertiary p-4 rounded-xl border border-gray-700">
                     <div className="text-amber-400 font-bold mb-1">Paso 1</div>
@@ -513,7 +680,7 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
                   </div>
                 </div>
                 <button
-                  onClick={() => setActiveStep(3)}
+                  onClick={() => goToStep(3)}
                   className="w-full py-3 bg-violet hover:bg-violet/90 text-white font-bold rounded-xl text-sm"
                 >
                   Continuar a las Misiones Reales →
@@ -544,6 +711,8 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
               <span className="text-2xl">📋</span>
             </div>
 
+            {appliedCards(true)}
+
             <div className="space-y-3">
               {lessonData.actionItems.map((item, idx) => {
                 const key = `${lessonId}-${idx}`;
@@ -552,7 +721,7 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
                 return (
                   <div
                     key={idx}
-                    onClick={() => toggleActionItem(key)}
+                    onClick={() => handleToggleAction(key)}
                     className={`p-4 rounded-xl border transition-all cursor-pointer flex items-start space-x-3.5 ${
                       checked
                         ? 'bg-emerald-500/10 border-emerald-500/40 text-emerald-100'
@@ -575,7 +744,7 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
 
             {/* CTA: go to MicroTaller */}
             <button
-              onClick={() => setActiveStep(4)}
+              onClick={() => goToStep(4)}
               className="w-full py-3.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-black rounded-xl text-sm transition-all flex items-center justify-center space-x-2 shadow-lg"
             >
               <span>¡Perfecto! Ir al MicroTaller Práctico</span>
@@ -610,6 +779,21 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
                 setActiveStep(5);
               }}
             />
+
+            <div className="rounded-2xl border border-gray-800 bg-dark-secondary p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="text-sm font-bold text-white">¿Lo dejas para después?</p>
+                <p className="text-xs text-gray-400 mt-0.5">
+                  Guarda el avance en este dispositivo y retómalo desde Progreso.
+                </p>
+              </div>
+              <button
+                onClick={handleFinishLesson}
+                className="shrink-0 rounded-xl border border-violet/40 bg-violet/15 px-4 py-2.5 text-xs font-bold text-violet hover:bg-violet/25"
+              >
+                Guardar avance y salir
+              </button>
+            </div>
           </motion.div>
         )}
 
@@ -640,6 +824,24 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
         )}
       </AnimatePresence>
 
+      {/* CTA fijo en móvil: avanza a la siguiente fase sin saturar la pantalla */}
+      <div className="sticky bottom-0 z-20 -mx-4 mt-6 px-4 py-3 bg-dark-bg/95 border-t border-gray-800 backdrop-blur">
+        <button
+          onClick={() => {
+            const phase = activeStep <= 1 ? 0 : activeStep === 2 ? 1 : 2;
+            if (phase === 0) {
+              setActiveStep(checkpoint1Answer === lessonData.checkpoint.correct ? 2 : 1);
+            }
+            else if (phase === 1) setActiveStep(3);
+            else handleFinishLesson();
+          }}
+          disabled={isCompleted}
+          className="w-full py-3 rounded-xl bg-gradient-to-r from-electric-blue to-violet text-white text-xs font-bold disabled:opacity-40"
+        >
+          {activeStep <= 1 ? 'Siguiente: Probar →' : activeStep === 2 ? 'Siguiente: Aplicar →' : (isCompleted ? 'Lección completada' : 'Finalizar lección ✓')}
+        </button>
+      </div>
+
       {/* Bottom controls */}
       <div className="flex justify-between items-center mt-10 pt-6 border-t border-gray-800">
         <button
@@ -659,6 +861,31 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
           <span>→</span>
         </button>
       </div>
+
+      {/* Sticky Mobile CTA for thumb-friendly progression */}
+      {!showCompletionScreen && (
+        <div className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-dark-secondary/95 backdrop-blur-lg border-t border-gray-800 px-4 py-3 safe-area-bottom">
+          {activeStep < 5 ? (
+            <button
+              type="button"
+              onClick={() => goToStep(activeStep + 1)}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-electric-blue to-violet text-white font-bold text-sm shadow-lg flex items-center justify-center gap-2"
+            >
+              <span>Continuar al siguiente paso</span>
+              <span>→</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleFinishLesson}
+              disabled={isCompleted}
+              className="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-sm shadow-lg disabled:opacity-50"
+            >
+              {isCompleted ? '✓ Lección completada' : 'Completar lección (+100 XP) ✓'}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 };

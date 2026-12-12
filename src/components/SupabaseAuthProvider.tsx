@@ -2,6 +2,8 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import { supabase } from '../supabase';
 import { User } from '../types';
 import { Session, User as SupabaseUser } from '@supabase/supabase-js';
+import { safeCall } from '../utils/safeCall';
+import { logger } from '../utils/logger';
 
 interface AuthContextType {
   user: SupabaseUser | null;
@@ -80,7 +82,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const ensureCompanyForUser = useCallback(async (userId: string, displayName?: string): Promise<string | undefined> => {
     try {
-      console.log('ensureCompanyForUser: start', userId);
+      logger.debug('ensureCompanyForUser: inicio', userId);
       const { data: current, error: currentError } = await supabase
         .from('users')
         .select('default_company_id, company, industry')
@@ -128,7 +130,9 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
       if (userUpdateError) throw userUpdateError;
 
       return companyId;
-    } catch {
+    } catch (error) {
+      // No tragar la causa raíz: sin este log el usuario se queda sin empresa y sin diagnóstico.
+      console.warn('ensureCompanyForUser: no se pudo asegurar la empresa del usuario', error);
       return undefined;
     }
   }, []);
@@ -149,13 +153,14 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
       if (data) {
         const ensuredCompanyId = await ensureCompanyForUser(data.id, data.display_name);
+        const existingMetadata = (data as { user_metadata?: Record<string, unknown> }).user_metadata || {};
         setUser({
           ...data,
           user_metadata: {
-            ...(data.user_metadata || {}),
+            ...existingMetadata,
             defaultCompanyId: ensuredCompanyId || data.default_company_id
           }
-        });
+        } as unknown as SupabaseUser);
       } else {
         const { error: insertError } = await supabase
           .from('users')
@@ -188,20 +193,11 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
   useEffect(() => {
     const getInitialSession = async () => {
       try {
-        const withTimeout = async <T,>(promise: Promise<T>, ms: number): Promise<T> => {
-          let timeoutId: number | undefined;
-          const timeoutPromise = new Promise<T>((_, reject) => {
-            timeoutId = window.setTimeout(() => reject(new Error('Timeout obteniendo sesión (posible lock del navegador)')), ms);
-          });
-
-          try {
-            return await Promise.race([promise, timeoutPromise]);
-          } finally {
-            if (timeoutId) window.clearTimeout(timeoutId);
-          }
-        };
-
-        const { data: { session } } = await withTimeout(supabase.auth.getSession(), 7000);
+        const { data: { session } } = await safeCall(() => supabase.auth.getSession(), {
+          label: 'auth.getSession',
+          timeoutMs: 8000,
+          retries: 1
+        });
         setSession(session);
 
         if (session?.user) {
@@ -231,11 +227,10 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
       }
     };
 
-    console.log('AuthProvider: init start');
+    logger.debug('AuthProvider: init');
     getInitialSession();
 
-    console.log('AuthProvider: after getInitialSession call, loading=', loading, 'user=', user?.email);
-
+    
     const safetyTimeout = setTimeout(() => {
       console.warn('Auth init safety timeout - forcing loading=false');
       initialSessionLoadedRef.current = true;
@@ -263,7 +258,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
       clearTimeout(safetyTimeout);
       subscription.unsubscribe();
     };
-  }, [formatUnknownError, loadUserProfile, loading, user]);
+  }, [formatUnknownError, loadUserProfile]);
 
   const signInAnonymous = async () => {
     if (signInAnonymousInFlightRef.current) {
@@ -279,7 +274,7 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     signInAnonymousInFlightRef.current = (async () => {
       try {
-        console.log('Starting anonymous sign in...');
+        logger.debug('signInAnonymous: inicio');
         const { data, error } = await supabase.auth.signInAnonymously();
 
         if (error) {
@@ -298,10 +293,11 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
           return;
         }
 
-        console.log('Anonymous sign in successful:', data);
+        logger.debug('signInAnonymous: ok', data?.session?.user?.id ?? null);
 
-        if (user) {
-          await updateUserProfile({ lastLogin: new Date() });
+        if (data.session) {
+          setSession(data.session);
+          await loadUserProfile(data.session.user.id);
         }
       } catch (error) {
         console.warn('Error in signInAnonymous, using resilient local user:', error);
@@ -326,7 +322,15 @@ export const SupabaseAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
   const signInWithEmail = async (email: string, password: string) => {
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+      const { data, error } = await safeCall(
+        () => supabase.auth.signInWithPassword({ email, password }),
+        {
+          label: 'auth.signInWithPassword',
+          timeoutMs: 20000,
+          retries: 1,
+          onRetry: (attempt, err) => logger.warn(`Reintento de login (${attempt})`, err instanceof Error ? err.message : err)
+        }
+      );
       if (error) {
         console.error('Error signing in with email:', error);
         throw error;

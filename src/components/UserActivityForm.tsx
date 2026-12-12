@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from './SupabaseAuthProvider';
 import { supabase } from '../supabase';
+import { readUserProfile, writeUserProfile } from '../utils/userScopedStorage';
 import { 
   User, 
   Building2, 
@@ -91,12 +92,7 @@ const UserActivityForm: React.FC<UserActivityFormProps> = ({ onSubmit, initial =
   const updateField = (field: keyof BusinessProfileData, value: any) => {
     setForm(prev => {
       const updated = { ...prev, [field]: value };
-      try {
-        const existing = JSON.parse(window.localStorage.getItem('escala:userProfile:v1') || '{}');
-        window.localStorage.setItem('escala:userProfile:v1', JSON.stringify({ ...existing, ...updated }));
-      } catch {
-        // storage fallback
-      }
+      writeUserProfile({ ...readUserProfile(), ...updated });
       return updated;
     });
   };
@@ -125,11 +121,7 @@ const UserActivityForm: React.FC<UserActivityFormProps> = ({ onSubmit, initial =
       description: `Oferta: ${form.offer || form.businessType}. Cliente ideal: ${form.idealClient || 'Público objetivo'}.`
     };
 
-    try {
-      window.localStorage.setItem('escala:userProfile:v1', JSON.stringify(payload));
-    } catch {
-      // storage
-    }
+    writeUserProfile(payload);
 
     setIsSaving(true);
     onSubmit(payload);

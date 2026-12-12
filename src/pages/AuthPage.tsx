@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { isSupabaseConfigured, supabase } from '../supabase';
 import { signInSchema, signUpSchema } from '../schemas/auth';
+import { readUserDiagnostic, readUserProfile } from '../utils/userScopedStorage';
+import { analytics } from '../services/analytics';
+import { resolveCompanyId } from '../services/learningEvents';
 
 const readPendingPath = () => {
   try {
@@ -12,13 +15,7 @@ const readPendingPath = () => {
   }
 };
 
-const readGuestProfile = () => {
-  try {
-    return JSON.parse(window.localStorage.getItem('escala:userProfile:v1') || '{}') as { nombre?: string; companyName?: string };
-  } catch {
-    return {};
-  }
-};
+const readGuestProfile = () => readUserProfile<{ nombre?: string; companyName?: string }>();
 
 const AuthPage: React.FC = () => {
   const navigate = useNavigate();
@@ -118,10 +115,37 @@ const AuthPage: React.FC = () => {
             console.error('Error claiming invitation after signup:', invitationError);
           }
         }
-        if (hasPermanentAccount) navigate(nextPath, { replace: true });
+        // Onboarding: si el usuario nuevo no trae journey de invitado
+        // (diagnóstico o perfil), lo llevamos directo al diagnóstico IA.
+        const hasGuestJourney =
+          Boolean(readUserDiagnostic<unknown>(null)) ||
+          Object.keys(readGuestProfile()).length > 0;
+        const destination = hasGuestJourney ? nextPath : '/?start=diagnostic';
+        try {
+          const { data: sess } = await supabase.auth.getSession();
+          const sessUser = sess.session?.user;
+          void analytics.trackEvent({
+            companyId: resolveCompanyId(sessUser),
+            userId: sessUser?.id,
+            eventName: 'signup_completed',
+            eventProperties: { hadGuestJourney: hasGuestJourney },
+            pagePath: '/auth'
+          });
+        } catch { /* analytics best-effort */ }
+        if (hasPermanentAccount) navigate(destination, { replace: true });
       } else {
         await signInWithEmail(email.trim(), password);
         if (inviteToken) await claimCompanyInvitation(inviteToken);
+        try {
+          const { data: sess } = await supabase.auth.getSession();
+          const sessUser = sess.session?.user;
+          void analytics.trackEvent({
+            companyId: resolveCompanyId(sessUser),
+            userId: sessUser?.id,
+            eventName: 'signin_completed',
+            pagePath: '/auth'
+          });
+        } catch { /* analytics best-effort */ }
       }
     } catch (authError: any) {
       const msg = authError?.message || '';
@@ -193,6 +217,7 @@ const AuthPage: React.FC = () => {
           <button
             type="button"
             onClick={() => navigate('/')}
+            aria-label="Volver a la página de inicio"
             className="inline-flex items-center justify-center w-14 h-14 bg-gradient-to-r from-violet-600 to-purple-600 rounded-2xl mb-4 shadow-lg hover:opacity-90 transition"
           >
             <span className="text-2xl">🚀</span>
@@ -328,7 +353,10 @@ const AuthPage: React.FC = () => {
         </div>
 
         <p className="text-center text-xs text-gray-600 mt-4">
-          Al continuar, aceptas los términos de uso y la política de privacidad.
+          Al continuar, aceptas los{' '}
+          <Link to="/terminos" className="text-electric-blue hover:underline">términos de uso</Link>{' '}
+          y la{' '}
+          <Link to="/privacidad" className="text-electric-blue hover:underline">política de privacidad</Link>.
         </p>
       </section>
     </main>

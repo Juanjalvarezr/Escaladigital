@@ -1,6 +1,6 @@
 /* eslint-disable import/first */
 import React, { useEffect, useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { BrowserRouter as Router, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { supabase } from './supabase';
 import { isSupabaseConfigured } from './supabase';
@@ -10,43 +10,36 @@ import { cache, preloadCriticalRoutes, measurePerformance } from './utils/perfor
 import { DiagnosticGeneratingView } from './components/DiagnosticGeneratingView';
 import UserActivityForm from './components/UserActivityForm';
 import AreaModuleCarousel from './components/AreaModuleCarousel';
-const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
-const AreaPage = React.lazy(() => import('./pages/AreaPage'));
-const ProfilePage = React.lazy(() => import('./pages/ProfilePage'));
-const ModulesPage = React.lazy(() => import('./pages/ModulesPage'));
-const ProgressPage = React.lazy(() => import('./pages/ProgressPage'));
-const ProcessAcademyPage = React.lazy(() => import('./pages/ProcessAcademyPage'));
-const PublicDemoPage = React.lazy(() => import('./pages/PublicDemoPage'));
-const AuthPage = React.lazy(() => import('./pages/AuthPage'));
-const TeamPage = React.lazy(() => import('./pages/TeamPage'));
-const PlatformAdminPage = React.lazy(() => import('./pages/PlatformAdminPage'));
-const GuestJourneyPage = React.lazy(() => import('./pages/GuestJourneyPage'));
-const SupabaseModulePage = React.lazy(() => import('./pages/SupabaseModulePage'));
-const AdminFeedbackPanel = React.lazy(() => import('./pages/AdminFeedbackPanel'));
-const PricingPage = React.lazy(() => import('./pages/PricingPage'));
 import { PageLoader } from './components/ui/Skeletons';
 import { Suspense } from 'react';
-import SupabaseDiagnostic from './components/SupabaseDiagnostic';
-import InteractiveLessonView from './components/learning/InteractiveLessonView';
-import SupabaseQuizView from './components/SupabaseQuizView';
-import IntroPage from './pages/IntroPage';
-import PlatformAdminRoute from './components/PlatformAdminRoute';
+import { AppRoutes } from './routes';
 import { DiagnosticResult } from './services/gemini';
-import { flushLearningEventQueue, getCompanyIdForUser, recordLearningEvent } from './services/learningEvents';
-import { readGuestWorkshopProgress, readUserDiagnostic, writeUserDiagnostic } from './utils/userScopedStorage';
+import { flushLearningEventQueue, getCompanyIdForUser, recordLearningEvent, resolveCompanyId } from './services/learningEvents';
+import { hasSavedGuestJourney, hasUserProfile, readGuestWorkshopProgress, readUserDiagnostic, readUserProfile, writeUserDiagnostic } from './utils/userScopedStorage';
+import { LAB_ITEM_IDS, LAB_ITEMS_PER_AREA, labModuleId } from './services/labProgress';
 import { BadgeNotification } from './components/ui/BadgeNotification';
+import AppShell from './components/layout/AppShell';
+import { AnimatePresence } from 'framer-motion';
+import ScreenTransition from './components/ui/ScreenTransition';
+import { MobileBottomNavigation } from './components/mobile/MobileBottomNavigation';
 
-const hasPendingGuestReturn = () => {
+/** Items del Laboratorio completados como visitante: areaId → ['taller'|'simulador']. */
+const readGuestLabItems = (): Record<string, string[]> => {
   try {
-    return window.localStorage.getItem('escala:postAuthPath:v1') === '/mi-ruta';
+    const raw = window.localStorage.getItem('escala:learning-state:v1');
+    const completions = raw ? JSON.parse(raw)?.state?.labCompletions || {} : {};
+    const byArea: Record<string, string[]> = {};
+    Object.keys(completions).forEach((key) => {
+      const [itemRaw, areaId] = key.split(':');
+      if (!areaId) return;
+      const item = itemRaw === 'sim' ? 'simulador' : itemRaw;
+      if (!(LAB_ITEM_IDS as readonly string[]).includes(item)) return;
+      byArea[areaId] = Array.from(new Set([...(byArea[areaId] || []), item]));
+    });
+    return byArea;
   } catch {
-    return false;
+    return {};
   }
-};
-
-const hasSavedGuestJourney = () => Boolean(readUserDiagnostic<DiagnosticResult>(null));
-const hasCompletedFirstModule = () => {
-  try { return window.localStorage.getItem('escala:firstModuleCompleted:v1') === 'true'; } catch { return false; }
 };
 
 const AppContent: React.FC = () => {
@@ -54,6 +47,8 @@ const AppContent: React.FC = () => {
   const isRegisteredUser = Boolean(user?.email && !user.id.startsWith('guest_'));
   const navigate = useNavigate();
   const location = useLocation();
+  const isFocusMode = /\/(lesson|quiz)(\/|$)/.test(location.pathname);
+  const showGlobalNav = !isFocusMode && /^\/(dashboard|progress|mi-ruta|ruta|profile|modules|laboratorio|team|academia-procesos|contenido-admin|area)(\/|$)/.test(location.pathname);
   const [theme] = useState<string>(() => {
     try {
       return window.localStorage.getItem('escala:theme:v1') || 'dark';
@@ -71,7 +66,7 @@ const AppContent: React.FC = () => {
         // Si viene con ?start=diagnostic, ir directo al formulario
         if (new URLSearchParams(location.search).get('start') === 'diagnostic') return 'form';
         // Si ya tiene perfil guardado, ir al formulario (para retomar)
-        if (window.localStorage.getItem('escala:userProfile:v1')) return 'form';
+        if (hasUserProfile()) return 'form';
         return 'app'; // Mostrar IntroPage (que ya está en la ruta '/')
       } catch {
         return new URLSearchParams(location.search).get('start') === 'diagnostic' ? 'form' : 'app';
@@ -96,6 +91,11 @@ const AppContent: React.FC = () => {
     void flushLearningEventQueue();
   }, []);
 
+  // Scroll al inicio en cada cambio de ruta (comportamiento de app real)
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname, location.search]);
+
   useEffect(() => {
     if (location.pathname !== '/') {
       setStep('app');
@@ -105,7 +105,7 @@ const AppContent: React.FC = () => {
       setStep('app');
     } else {
       try {
-        if (window.localStorage.getItem('escala:userProfile:v1')) setStep('form');
+        if (hasUserProfile()) setStep('form');
         // else leave as 'app' to show IntroPage
       } catch {
         // If storage unavailable, show app (IntroPage)
@@ -141,13 +141,9 @@ const AppContent: React.FC = () => {
 
     const guestDiagnostic = readUserDiagnostic<DiagnosticResult>(null);
     const guestWorkshop = readGuestWorkshopProgress();
-    let profile: Record<string, any> = {};
-    try {
-      profile = JSON.parse(window.localStorage.getItem('escala:userProfile:v1') || '{}');
-    } catch {
-      profile = {};
-    }
-    if (!guestDiagnostic && !guestWorkshop && Object.keys(profile).length === 0) return;
+    const guestLabItems = readGuestLabItems();
+    const profile: Record<string, any> = readUserProfile<Record<string, any>>();
+    if (!guestDiagnostic && !guestWorkshop && Object.keys(guestLabItems).length === 0 && Object.keys(profile).length === 0) return;
 
     claimedUserRef.current = user.id;
     void (async () => {
@@ -230,6 +226,38 @@ const AppContent: React.FC = () => {
         }
       }
 
+      for (const [areaId, items] of Object.entries(guestLabItems)) {
+        try {
+          const { data: existing } = await supabase
+            .from('user_progress')
+            .select('lessons_completed')
+            .eq('user_id', user.id)
+            .eq('module_id', labModuleId(areaId))
+            .maybeSingle();
+          const merged = Array.from(new Set([
+            ...(Array.isArray(existing?.lessons_completed)
+              ? (existing?.lessons_completed || []).filter((i: any) => typeof i === 'string')
+              : []),
+            ...items
+          ]));
+          const pct = Math.round((merged.length / LAB_ITEMS_PER_AREA) * 100);
+          const now = new Date().toISOString();
+          const { error: labError } = await supabase.from('user_progress').upsert({
+            user_id: user.id,
+            module_id: labModuleId(areaId),
+            status: merged.length >= LAB_ITEMS_PER_AREA ? 'completed' : 'in_progress',
+            completion_percentage: pct,
+            lessons_completed: merged,
+            last_accessed: now,
+            updated_at: now
+          }, { onConflict: 'user_id,module_id' });
+          if (labError) syncFailed = true;
+        } catch (claimError) {
+          syncFailed = true;
+          console.warn('No se pudo reclamar el laboratorio visitante', claimError);
+        }
+      }
+
       if (!syncFailed) {
         try {
           window.localStorage.removeItem('escala:postAuthPath:v1');
@@ -270,6 +298,20 @@ const AppContent: React.FC = () => {
         setDiagnosticResult(result);
         writeUserDiagnostic(null, result);
         if (user?.email && !user.id.startsWith('guest_')) writeUserDiagnostic(user.id, result);
+
+        void import('./services/analytics').then(({ analytics }) =>
+          analytics.trackEvent({
+            companyId: resolveCompanyId(user),
+            userId: user?.id,
+            eventName: 'diagnostic_completed',
+            eventProperties: {
+              businessType: result.businessType,
+              generationSource: result.generationSource || 'ai',
+              isGuest: !(user?.email && !user.id.startsWith('guest_'))
+            },
+            pagePath: '/'
+          })
+        );
 
         if (user?.email && !user.id.startsWith('guest_')) {
           void supabase
@@ -336,13 +378,7 @@ const AppContent: React.FC = () => {
   // Paso 2: Formulario usuario/actividad
   if (step === 'form') {
     // Try to prefill from localStorage so the user can complete incrementally
-    let initial = undefined;
-    try {
-      const stored = window.localStorage.getItem('escala:userProfile:v1');
-      if (stored) initial = JSON.parse(stored);
-    } catch (e) {
-      initial = undefined;
-    }
+    const initial = hasUserProfile() ? readUserProfile() : undefined;
 
     return <UserActivityForm initial={initial} onSubmit={data => { setUserData(data); setStep('generating'); }} />;
   }
@@ -380,103 +416,34 @@ const AppContent: React.FC = () => {
       {/* Global UX overlays */}
       <BadgeNotification />
 
-<Suspense fallback={<PageLoader label="Cargando experiencia..." />}>
-      <Routes>
-        <Route path="/pricing" element={<PricingPage />} />`r`n        <Route path="/planes" element={<PricingPage />} />`r`n        <Route path="/demo" element={<PublicDemoPage />} />
-        <Route path="/mi-ruta" element={<GuestJourneyPage />} />
-        <Route path="/auth" element={<AuthPage />} />
-        <Route path="/diagnostic" element={isRegisteredUser ? <SupabaseDiagnostic onComplete={() => {}} /> : <Navigate to="/" />} />
-        <Route path="/dashboard" element={<DashboardPage />} />
-        <Route path="/modules" element={isRegisteredUser ? <ModulesPage /> : <Navigate to="/auth?next=%2Fmodules" />} />
-        <Route path="/progress" element={isRegisteredUser ? <ProgressPage /> : <Navigate to="/auth?next=%2Fprogress" />} />
-        <Route path="/academia-procesos" element={isRegisteredUser ? <ProcessAcademyPage /> : <Navigate to="/" />} />
-        <Route path="/area/:areaId" element={isRegisteredUser ? <AreaPage /> : (hasSavedGuestJourney() ? (hasCompletedFirstModule() ? <Navigate to="/auth?next=%2Fdashboard" /> : <Navigate to="/mi-ruta" />) : <Navigate to="/" />)} />
-        <Route path="/module/:moduleId" element={<LegacyModuleRoute />} />
-        <Route path="/module/:moduleId/lesson/:lessonId" element={<LegacyLessonRoute />} />
-        <Route path="/area/:areaId/module/:moduleId" element={isRegisteredUser ? <SupabaseModulePage /> : <Navigate to="/auth?next=%2Fdashboard" />} />
-        <Route path="/area/:areaId/module/:moduleId/lesson/:lessonId" element={isRegisteredUser ? <LessonViewWrapper /> : <Navigate to="/auth?next=%2Fdashboard" />} />
-        <Route path="/area/:areaId/module/:moduleId/quiz" element={isRegisteredUser ? <QuizViewWrapper /> : <Navigate to="/auth?next=%2Fdashboard" />} />
-        <Route path="/profile" element={isRegisteredUser ? <ProfilePage /> : <Navigate to="/auth?next=%2Fdashboard" />} />
-        <Route path="/team" element={isRegisteredUser ? <TeamPage /> : <Navigate to="/auth?next=%2Fteam" />} />
-        <Route path="/platform-admin" element={<PlatformAdminRoute><PlatformAdminPage /></PlatformAdminRoute>} />
-
-        <Route path="/admin-feedback" element={<PlatformAdminRoute><AdminFeedbackPanel /></PlatformAdminRoute>} />
-        <Route path="/" element={loading ? (
-          <div className="flex items-center justify-center min-h-screen">
-            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
-          </div>
-        ) : isRegisteredUser ? (
-          <Navigate to={hasPendingGuestReturn() ? '/mi-ruta' : '/dashboard'} />
-        ) : hasSavedGuestJourney() ? (
-          <Navigate to="/mi-ruta" />
-        ) : (
-          <IntroPage />
-        )} />
-      </Routes>
+{showGlobalNav ? (
+        <AppShell>
+          <Suspense fallback={<PageLoader label="Cargando experiencia..." />}>
+      <AnimatePresence mode="wait" initial={false}>
+      <ScreenTransition key={location.pathname}>
+      <AppRoutes location={location} isRegisteredUser={isRegisteredUser} loading={loading} />
+      </ScreenTransition>
+      </AnimatePresence>
       </Suspense>
+        </AppShell>
+      ) : (
+        <Suspense fallback={<PageLoader label="Cargando experiencia..." />}>
+      <AnimatePresence mode="wait" initial={false}>
+      <ScreenTransition key={location.pathname}>
+      <AppRoutes location={location} isRegisteredUser={isRegisteredUser} loading={loading} />
+      </ScreenTransition>
+      </AnimatePresence>
+      </Suspense>
+      )}
+      {showGlobalNav && (
+        <div className="lg:hidden">
+          <MobileBottomNavigation />
+        </div>
+      )}
       {/* Contenedor de notificaciones toast */}
       <ToastContainer />
     </div>
   );
-};
-
-const LessonViewWrapper = () => {
-  const { areaId, moduleId, lessonId } = useParams();
-  const navigate = useNavigate();
-
-  if (!moduleId || !lessonId || !areaId) return <Navigate to="/dashboard" replace />;
-
-  const currentNum = Number(lessonId.replace(/\D/g, '')) || 1;
-
-  return (
-    <InteractiveLessonView 
-      areaId={areaId}
-      moduleId={moduleId} 
-      lessonId={lessonId} 
-      onComplete={() => navigate(`/area/${areaId}/module/${moduleId}`)} 
-      onNext={() => navigate(`/area/${areaId}/module/${moduleId}/lesson/lesson-${currentNum + 1}`)} 
-      onPrevious={() => currentNum > 1 ? navigate(`/area/${areaId}/module/${moduleId}/lesson/lesson-${currentNum - 1}`) : navigate(`/area/${areaId}/module/${moduleId}`)} 
-      hasNext={currentNum < 5} 
-      hasPrevious={currentNum > 1} 
-    />
-  );
-};
-
-const QuizViewWrapper = () => {
-  const { areaId, moduleId } = useParams();
-  const navigate = useNavigate();
-
-  if (!moduleId || !areaId) return <Navigate to="/dashboard" replace />;
-
-  return (
-    <div className="max-w-4xl mx-auto px-4 py-8">
-      <button
-        onClick={() => navigate(`/area/${areaId}/module/${moduleId}`)}
-        className="mb-6 flex items-center text-xs font-bold text-gray-400 hover:text-white transition-colors"
-      >
-        ← Volver al Módulo
-      </button>
-      <SupabaseQuizView
-        moduleId={moduleId}
-        onComplete={() => navigate(`/area/${areaId}/module/${moduleId}`)}
-        onRetry={() => {}}
-      />
-    </div>
-  );
-};
-
-const LegacyModuleRoute = () => {
-  const { moduleId } = useParams();
-  const targetAreaId = moduleId?.split('-')[0] || 'management';
-
-  return <Navigate to={moduleId ? `/area/${targetAreaId}/module/${moduleId}` : '/dashboard'} replace />;
-};
-
-const LegacyLessonRoute = () => {
-  const { moduleId, lessonId } = useParams();
-  const targetAreaId = moduleId?.split('-')[0] || 'management';
-
-  return <Navigate to={moduleId && lessonId ? `/area/${targetAreaId}/module/${moduleId}/lesson/${lessonId}` : '/dashboard'} replace />;
 };
 
 const queryClient = new QueryClient({

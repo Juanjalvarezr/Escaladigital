@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { useLanguageStore } from '../../stores/useLanguageStore';
+import { migrateLegacyKeyGroup, reflectionStorageKey } from '../../utils/userScopedStorage';
 
 /* ─────────────────────────────────────────────────────────────── */
 /*  TYPES                                                           */
@@ -63,7 +64,17 @@ export const ReflectionPanel: React.FC<ReflectionPanelProps> = ({
   const { lang } = useLanguageStore();
   const displayName = businessName || 'tu negocio';
 
-  const storageKey = `reflection-${lessonId}`;
+  const storageKey = reflectionStorageKey(lessonId);
+  // Migración única de keys antiguas sin prefijo `escala:` (idempotente).
+  const legacyStorageKey = `reflection-${lessonId}`;
+  migrateLegacyKeyGroup(storageKey, legacyStorageKey, ['', '-done', '-commitment']);
+  try {
+    const legacySession = sessionStorage.getItem(`${legacyStorageKey}-commitment`);
+    if (legacySession && !sessionStorage.getItem(`${storageKey}-commitment`)) {
+      sessionStorage.setItem(`${storageKey}-commitment`, legacySession);
+      sessionStorage.removeItem(`${legacyStorageKey}-commitment`);
+    }
+  } catch { /* sessionStorage puede no estar disponible */ }
   const [answers, setAnswers] = useState<Record<string, string>>(() => {
     try {
       return JSON.parse(localStorage.getItem(storageKey) || '{}');

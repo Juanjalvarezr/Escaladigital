@@ -2,8 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { supabase } from '../supabase';
 import { BUSINESS_AREAS } from '../types';
+import { readUserProfile, writeUserProfile } from '../utils/userScopedStorage';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { MobileBottomNavigation } from '../components/mobile/MobileBottomNavigation';
 
 interface UserProfile {
   id: string;
@@ -69,18 +69,12 @@ const ProfilePage: React.FC = () => {
   }, [location.search]);
   const [areaProgress, setAreaProgress] = useState<Record<string, number>>({});
 
-  const readLocalBusinessProfile = () => {
-    try {
-      return JSON.parse(window.localStorage.getItem('escala:userProfile:v1') || '{}');
-    } catch {
-      return {};
-    }
-  };
+  const readLocalBusinessProfile = () => readUserProfile();
 
   const saveLocalBusinessProfile = (data: Partial<UserProfile>) => {
     try {
       const current = readLocalBusinessProfile();
-      window.localStorage.setItem('escala:userProfile:v1', JSON.stringify({
+      writeUserProfile({
         ...current,
         ...data,
         businessType: data.business_type,
@@ -89,7 +83,7 @@ const ProfilePage: React.FC = () => {
         offer: data.offer,
         idealClient: data.ideal_client,
         timeAvailable: data.time_available
-      }));
+      });
     } catch {
       // Local persistence is optional and should not block profile editing.
     }
@@ -97,7 +91,7 @@ const ProfilePage: React.FC = () => {
 
   useEffect(() => {
     if (!user) {
-      navigate('/login');
+      navigate('/auth');
       return;
     }
     loadProfile();
@@ -112,7 +106,9 @@ const ProfilePage: React.FC = () => {
       const { data, error } = await supabase
         .from('user_progress')
         .select('module_id, completion_percentage')
-        .eq('user_id', user.id);
+        .eq('user_id', user.id)
+        .order('updated_at', { ascending: false })
+        .limit(200);
 
       if (error) {
         console.error('Error loading area progress:', error);
@@ -169,7 +165,7 @@ const ProfilePage: React.FC = () => {
           offer: local.offer || '',
           ideal_client: local.idealClient || '',
           time_available: local.timeAvailable || ''
-        });
+        } as UserProfile);
       } else {
         // Crear perfil inicial
         const newProfile = {
@@ -226,7 +222,7 @@ const ProfilePage: React.FC = () => {
       }
 
       if (data) {
-        setSettings(data);
+        setSettings(data as UserSettings);
       } else {
         // Crear configuración inicial
         const { error: insertError } = await supabase
@@ -735,10 +731,6 @@ const ProfilePage: React.FC = () => {
         </div>
       </div>
 
-      {/* Mobile Bottom Navigation */}
-      <div className="lg:hidden">
-        <MobileBottomNavigation />
-      </div>
     </div>
   );
 };

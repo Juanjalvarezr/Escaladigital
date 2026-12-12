@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useLearningStore } from '../../stores/useLearningStore';
 import { useAuth } from '../SupabaseAuthProvider';
+import { readUserProfile } from '../../utils/userScopedStorage';
 
 const SECTORS = [
   { id: 'restaurant', label: 'Restaurante / Food', emoji: '🍽️' },
@@ -23,14 +24,7 @@ const CHALLENGES = [
 
 const DISMISSED_KEY = 'escala:nicheOnboardingDismissed:v1';
 
-const readGuestBusinessName = () => {
-  try {
-    const profile = JSON.parse(window.localStorage.getItem('escala:userProfile:v1') || '{}');
-    return profile.companyName || '';
-  } catch {
-    return '';
-  }
-};
+const readGuestBusinessName = () => readUserProfile().companyName || '';
 
 const wasDismissed = () => {
   try {

@@ -1,27 +1,96 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { Check, Sparkles, Zap, Shield, ArrowRight, HelpCircle, ArrowLeft } from 'lucide-react';
+import { Check, Sparkles, Zap, Shield, ArrowRight, HelpCircle, ArrowLeft, Gift, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { useToast } from '../components/ToastNotification';
+import { analytics } from '../services/analytics';
+import { resolveCompanyId } from '../services/learningEvents';
+import { startCheckout } from '../services/billing';
+import type { PlanId } from '../config/plans';
+
+const PROMO_STORAGE_KEY = 'escala:promoProActive:v1';
 
 export const PricingPage: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { success } = useToast();
+  const { success, info } = useToast();
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'annual'>('annual');
+  const [promoCode, setPromoCode] = useState('ESCALA2026');
+  const [promoActivated, setPromoActivated] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem(PROMO_STORAGE_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [loadingTier, setLoadingTier] = useState<string | null>(null);
 
-  const handleSelectPlan = (tierName: string) => {
+  useEffect(() => {
+    void analytics.trackEvent({
+      companyId: resolveCompanyId(user),
+      userId: user?.id,
+      eventName: 'pricing_view',
+      pagePath: typeof window !== 'undefined' ? window.location.pathname : undefined
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const activatePromo = (tierName: string) => {
     setLoadingTier(tierName);
+    void analytics.trackEvent({
+      companyId: resolveCompanyId(user),
+      userId: user?.id,
+      eventName: 'plan_selected',
+      eventProperties: { plan: tierName, billingCycle },
+      pagePath: typeof window !== 'undefined' ? window.location.pathname : undefined
+    });
     setTimeout(() => {
       setLoadingTier(null);
-      success('Suscripción iniciada', `Has seleccionado el plan ${tierName}. Conectando pasarela segura...`);
-      // Simular redirección a checkout o dashboard
+      try {
+        window.localStorage.setItem(PROMO_STORAGE_KEY, 'true');
+      } catch {}
+      setPromoActivated(true);
+      success(
+        '🎉 ¡Promo de Lanzamiento Activada!',
+        `Tienes acceso completo sin costo al plan ${tierName} con el código ${promoCode || 'ESCALA2026'}.`
+      );
       if (!user) {
-        navigate('/auth?next=/pricing');
+        navigate('/auth?next=/dashboard');
+      } else {
+        navigate('/dashboard');
       }
-    }, 900);
+    }, 600);
+  };
+
+  const handleSubscribe = async (planId: PlanId) => {
+    setLoadingTier(planId);
+    void analytics.trackEvent({
+      companyId: resolveCompanyId(user),
+      userId: user?.id,
+      eventName: 'checkout_started',
+      eventProperties: { plan: planId, billingCycle },
+      pagePath: typeof window !== 'undefined' ? window.location.pathname : undefined
+    });
+
+    if (!user) {
+      setLoadingTier(null);
+      navigate(`/auth?next=${encodeURIComponent('/pricing')}`);
+      return;
+    }
+
+    const result = await startCheckout(planId, billingCycle);
+    setLoadingTier(null);
+
+    if (!result.ok && result.reason === 'not_configured') {
+      info(
+        'Pago en preparación',
+        'El cobro con tarjeta estará disponible muy pronto. Mientras tanto puedes activar la promo de lanzamiento gratis.'
+      );
+    } else if (!result.ok) {
+      info('No se pudo iniciar el pago', result.message || 'Inténtalo de nuevo en unos minutos.');
+    }
+    // Si ok, startCheckout ya redirigió al checkout del proveedor.
   };
 
   const plans = [
@@ -40,7 +109,7 @@ export const PricingPage: React.FC = () => {
         'Retos diarios de 5 minutos',
         'Acceso en modo visitante o cuenta individual'
       ],
-      buttonText: user ? 'Tu plan actual' : 'Comenzar gratis',
+      buttonText: user ? 'Ir a mi ruta gratis' : 'Comenzar gratis',
       buttonVariant: 'secondary'
     },
     {
@@ -48,18 +117,18 @@ export const PricingPage: React.FC = () => {
       name: 'Pro Escalabilidad',
       tagline: 'Para fundadores y líderes que quieren sistematizar y multiplicar ventas.',
       priceMonthly: 39,
-      priceAnnual: 29, // 29/mes facturado anualmente
-      badge: 'Más Elegido',
+      priceAnnual: 29,
+      badge: 'Promo Lanzamiento · $0 Hoy',
       highlight: true,
       features: [
         'Acceso total a las 8 Áreas de Crecimiento',
         'Simuladores avanzados (Margen, Objeciones, ROI)',
         'Diagnósticos y hojas de ruta ilimitadas con IA Gemini',
         'Descarga del Informe Ejecutivo en PDF oficial',
-        'Certificados de acreditación por pilar superado',
-        'Soporte prioritario por WhatsApp & Correo'
+        'Plantillas editables Excel (.CSV) en todos los talleres',
+        'Soporte prioritario durante el programa de fundadores'
       ],
-      buttonText: 'Comenzar prueba Pro',
+      buttonText: promoActivated ? '✓ Promo Pro Activa' : 'Activar Promo Gratis ($0)',
       buttonVariant: 'primary'
     },
     {
@@ -76,34 +145,41 @@ export const PricingPage: React.FC = () => {
         'Panel administrativo de progreso de colaboradores',
         'Asignación personalizada de módulos por departamento',
         'Academia de Procesos con sincronización de equipo',
-        'Facturación corporativa y acuerdos de confidencialidad'
+        'Acceso anticipado sin tarjeta durante la beta'
       ],
-      buttonText: 'Activar Plan Empresa',
+      buttonText: 'Probar con mi Equipo ($0 Promo)',
       buttonVariant: 'accent'
     }
   ];
 
   const faqs = [
     {
-      q: '¿Puedo cancelar o cambiar de plan en cualquier momento?',
-      a: 'Sí, puedes cancelar tu suscripción en cualquier momento con un solo clic desde tu panel de perfil sin penalizaciones ni preguntas.'
-    },
-    {
-      q: '¿Cómo funciona la garantía de satisfacción?',
-      a: 'Ofrecemos 14 días de garantía de reembolso total. Si aplicas las estrategias del plan y no ves claridad en tu negocio, te devolvemos el 100%.'
+      q: '¿Tengo que ingresar tarjeta de crédito para usar la promo?',
+      a: 'No. Durante nuestra etapa de lanzamiento para fundadores puedes activar el Plan Pro sin tarjeta y explorar todos los simuladores, talleres y reportes PDF.'
     },
     {
       q: '¿El contenido es genérico o adaptado a mi industria?',
       a: 'Está completamente contextualizado. Nuestra IA Gemini toma el tamaño, nicho y retos de tu negocio para adaptar los ejemplos, simuladores y recomendaciones a tu caso exacto.'
     },
     {
-      q: '¿Qué métodos de pago aceptan?',
-      a: 'Aceptamos tarjetas de crédito y débito internacionales (Visa, Mastercard, American Express) y transferencias bancarias para planes corporativos.'
+      q: '¿Qué pasa con mi progreso y plantillas si luego decido no continuar?',
+      a: 'Todo lo que hayas descargado (informes PDF, plantillas Excel/CSV de flujos y presupuestos) es tuyo para siempre.'
     }
   ];
 
   return (
     <div className="min-h-screen bg-dark-bg text-white selection:bg-violet selection:text-white pb-20">
+      {/* Promo Launch Banner */}
+      <div className="bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-500 px-4 py-2.5 text-center text-xs sm:text-sm font-bold text-white shadow-lg">
+        <span className="inline-flex items-center gap-2">
+          <Gift className="w-4 h-4 flex-shrink-0" />
+          <span>
+            PROMO FUNDADORES: Acceso total <strong>100% GRATIS</strong> por tiempo limitado · Código:{' '}
+            <code className="bg-black/30 px-2 py-0.5 rounded font-mono">ESCALA2026</code>
+          </span>
+        </span>
+      </div>
+
       {/* Top Navbar */}
       <header className="sticky top-0 z-30 border-b border-gray-800/80 bg-dark-secondary/80 backdrop-blur-md">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between">
@@ -129,34 +205,51 @@ export const PricingPage: React.FC = () => {
       </header>
 
       {/* Hero Header */}
-      <section className="relative px-4 pt-12 pb-8 sm:pt-16 sm:pb-12 max-w-5xl mx-auto text-center">
+      <section className="relative px-4 pt-10 pb-8 sm:pt-14 sm:pb-10 max-w-5xl mx-auto text-center">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
           className="space-y-4"
         >
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-violet-600/10 border border-violet-500/30 text-violet-300 text-xs font-semibold">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-xs font-semibold">
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Inversión con retorno comprobado</span>
+            <span>Acceso Anticipado Sin Tarjeta</span>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
-            Planes diseñados para{' '}
+          <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black tracking-tight leading-tight">
+            Escala tu empresa hoy con{' '}
             <span className="bg-gradient-to-r from-violet-400 via-purple-300 to-cyan-400 bg-clip-text text-transparent">
-              multiplicar la rentabilidad
-            </span>{' '}
-            de tu empresa
+              acceso Pro promocional
+            </span>
           </h1>
 
-          <p className="text-gray-300 text-base sm:text-lg max-w-2xl mx-auto">
-            Elige el plan que mejor se adapte a la etapa de tu negocio. Desbloquea diagnósticos con IA, simuladores interactivos y un sistema paso a paso.
+          <p className="text-gray-300 text-sm sm:text-lg max-w-2xl mx-auto">
+            Activa la promo de lanzamiento sin costo y desbloquea los 8 pilares, simuladores de rentabilidad y exportación en PDF.
           </p>
 
+          {/* Promo Code Box */}
+          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2 max-w-md mx-auto">
+            <input
+              type="text"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value.toUpperCase())}
+              placeholder="Código promocional"
+              className="w-full sm:w-56 px-4 py-2.5 rounded-xl bg-dark-secondary border border-gray-700 text-sm font-mono font-bold text-center text-cyan-300 focus:outline-none focus:border-violet-500"
+            />
+            <button
+              type="button"
+              onClick={() => activatePromo('Pro Escalabilidad')}
+              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 font-black text-xs sm:text-sm hover:opacity-95 transition-opacity"
+            >
+              {promoActivated ? '✓ Promo Activada' : 'Canjear Promo Gratis'}
+            </button>
+          </div>
+
           {/* Billing Switcher */}
-          <div className="pt-6 flex items-center justify-center gap-3">
+          <div className="pt-4 flex items-center justify-center gap-3">
             <span className={`text-sm font-medium ${billingCycle === 'monthly' ? 'text-white' : 'text-gray-400'}`}>
-              Facturación mensual
+              Referencia mensual
             </span>
             <button
               onClick={() => setBillingCycle(billingCycle === 'monthly' ? 'annual' : 'monthly')}
@@ -172,10 +265,10 @@ export const PricingPage: React.FC = () => {
             </button>
             <div className="flex items-center gap-1.5">
               <span className={`text-sm font-medium ${billingCycle === 'annual' ? 'text-white' : 'text-gray-400'}`}>
-                Facturación anual
+                Anual
               </span>
               <span className="text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 rounded-full">
-                Ahorra 25%
+                100% OFF Promo
               </span>
             </div>
           </div>
@@ -186,7 +279,7 @@ export const PricingPage: React.FC = () => {
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 pb-16">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-stretch">
           {plans.map((plan, index) => {
-            const price = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
+            const listPrice = billingCycle === 'annual' ? plan.priceAnnual : plan.priceMonthly;
 
             return (
               <motion.div
@@ -200,9 +293,8 @@ export const PricingPage: React.FC = () => {
                     : 'bg-dark-secondary/70 border border-gray-800 hover:border-gray-700 shadow-xl'
                 }`}
               >
-                {/* Badge */}
                 {plan.badge && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-violet-500 to-cyan-400 text-white text-[11px] font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full shadow-md flex items-center gap-1">
+                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 bg-gradient-to-r from-emerald-500 to-cyan-400 text-slate-950 text-[11px] font-extrabold uppercase tracking-wider px-3.5 py-1 rounded-full shadow-md flex items-center gap-1 whitespace-nowrap">
                     <Sparkles className="w-3 h-3" />
                     <span>{plan.badge}</span>
                   </div>
@@ -212,20 +304,25 @@ export const PricingPage: React.FC = () => {
                   <h3 className="text-2xl font-bold">{plan.name}</h3>
                   <p className="text-gray-400 text-xs mt-1.5 min-h-[34px]">{plan.tagline}</p>
 
-                  {/* Price */}
+                  {/* Price with promo strikethrough */}
                   <div className="my-6 pb-6 border-b border-gray-800">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-4xl sm:text-5xl font-black text-white">
-                        ${price}
-                      </span>
-                      {price > 0 && (
-                        <span className="text-gray-400 text-xs font-medium">
-                          USD / mes {billingCycle === 'annual' ? '(cobro anual)' : ''}
+                    {listPrice > 0 ? (
+                      <div className="flex items-baseline gap-2.5">
+                        <span className="text-4xl sm:text-5xl font-black text-emerald-400">
+                          $0
                         </span>
-                      )}
-                    </div>
-                    {price === 0 && (
-                      <span className="text-gray-400 text-xs font-medium">Gratis para siempre</span>
+                        <span className="text-lg text-gray-500 line-through font-bold">
+                          ${listPrice}
+                        </span>
+                        <span className="text-gray-400 text-xs font-medium">
+                          USD / mes (Promo)
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="flex items-baseline gap-1">
+                        <span className="text-4xl sm:text-5xl font-black text-white">$0</span>
+                        <span className="text-gray-400 text-xs font-medium">Gratis para siempre</span>
+                      </div>
                     )}
                   </div>
 
@@ -245,9 +342,8 @@ export const PricingPage: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Call To Action Button */}
                 <button
-                  onClick={() => handleSelectPlan(plan.name)}
+                  onClick={() => (plan.id === 'free' ? navigate('/dashboard') : activatePromo(plan.name))}
                   disabled={loadingTier === plan.name}
                   className={`w-full py-3.5 px-6 rounded-2xl font-bold text-sm transition-all duration-200 flex items-center justify-center gap-2 shadow-lg ${
                     plan.buttonVariant === 'primary'
@@ -261,11 +357,22 @@ export const PricingPage: React.FC = () => {
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
+                      {promoActivated && plan.id === 'pro' ? <CheckCircle2 className="w-4 h-4" /> : null}
                       <span>{plan.buttonText}</span>
                       <ArrowRight className="w-4 h-4" />
                     </>
                   )}
                 </button>
+
+                {plan.id !== 'free' && (
+                  <button
+                    onClick={() => handleSubscribe(plan.id as PlanId)}
+                    disabled={loadingTier === plan.id}
+                    className="w-full mt-2 py-2 px-4 text-xs font-semibold text-gray-400 hover:text-white border border-dashed border-gray-700 hover:border-gray-500 rounded-2xl transition-colors"
+                  >
+                    {loadingTier === plan.id ? 'Conectando…' : '💳 Suscribirse con pago directo'}
+                  </button>
+                )}
               </motion.div>
             );
           })}
@@ -275,8 +382,8 @@ export const PricingPage: React.FC = () => {
         <div className="mt-14 max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-3 gap-6 text-center">
           <div className="p-4 rounded-2xl bg-dark-secondary/40 border border-gray-800/80">
             <Shield className="w-6 h-6 text-emerald-400 mx-auto mb-2" />
-            <h4 className="font-bold text-sm text-white">Garantía de 14 Días</h4>
-            <p className="text-gray-400 text-xs mt-1">Reembolso sin complicaciones si no estás satisfecho.</p>
+            <h4 className="font-bold text-sm text-white">Sin Tarjeta Requerida</h4>
+            <p className="text-gray-400 text-xs mt-1">Activa la promo de lanzamiento en 1 clic sin cobros ocultos.</p>
           </div>
           <div className="p-4 rounded-2xl bg-dark-secondary/40 border border-gray-800/80">
             <Zap className="w-6 h-6 text-amber-400 mx-auto mb-2" />
@@ -296,7 +403,7 @@ export const PricingPage: React.FC = () => {
         <div className="text-center mb-8">
           <HelpCircle className="w-8 h-8 text-violet-400 mx-auto mb-2" />
           <h2 className="text-2xl sm:text-3xl font-extrabold text-white">Preguntas Frecuentes</h2>
-          <p className="text-gray-400 text-xs sm:text-sm mt-1">Todo lo que necesitas saber antes de dar el paso.</p>
+          <p className="text-gray-400 text-xs sm:text-sm mt-1">Todo lo que necesitas saber sobre el acceso promocional.</p>
         </div>
 
         <div className="space-y-4">
@@ -313,4 +420,3 @@ export const PricingPage: React.FC = () => {
 };
 
 export default PricingPage;
-

@@ -4,16 +4,59 @@ const bodyParser = require('body-parser');
 
 const PORT = process.env.PORT || 3001;
 const API_KEY = process.env.GEMINI_API_KEY;
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || 'http://localhost:3000,http://localhost:3050')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 if (!API_KEY) {
   console.warn('GEMINI_API_KEY no configurada. Crea un .env con GEMINI_API_KEY=***');
 }
 
 const app = express();
-app.use(bodyParser.json());
+app.disable('x-powered-by');
+app.use(bodyParser.json({ limit: '20kb' }));
+
+// CORS estricto
+app.use((req, res, next) => {
+  const origin = req.headers.origin;
+  if (!origin || ALLOWED_ORIGINS.includes(origin) || ALLOWED_ORIGINS.includes('*')) {
+    if (origin) res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization');
+  } else {
+    return res.status(403).json({ error: 'Origen no permitido' });
+  }
+  if (req.method === 'OPTIONS') return res.sendStatus(204);
+  next();
+});
+
+// Rate limiter en memoria (ventana deslizante de 60s, máx 15 req/IP)
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX_REQ = Number(process.env.RATE_LIMIT_MAX) || 15;
+const rateBuckets = new Map();
+
+function rateLimit(req, res, next) {
+  const ip = req.ip || req.socket?.remoteAddress || 'unknown';
+  const now = Date.now();
+  const timestamps = (rateBuckets.get(ip) || []).filter((t) => now - t < RATE_WINDOW_MS);
+  if (timestamps.length >= RATE_MAX_REQ) {
+    return res.status(429).json({
+      error: 'Has alcanzado el límite temporal de solicitudes. Intenta en un minuto.'
+    });
+  }
+  timestamps.push(now);
+  rateBuckets.set(ip, timestamps);
+  next();
+}
 
 const DEFAULT_MODEL = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
-const FALLBACK_MODELS = (process.env.GEMINI_FALLBACK_MODELS || 'gemini-2.5-flash,gemini-pro-latest,gemini-2.0-flash').split(',').map(s => s.trim()).filter(Boolean);
+const FALLBACK_MODELS = (
+  process.env.GEMINI_FALLBACK_MODELS || 'gemini-2.5-flash,gemini-pro-latest,gemini-2.0-flash'
+)
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 function normalizeModel(m) {
   return String(m || '').replace(/^models\//, '');
@@ -47,29 +90,42 @@ async function callGemini(model, prompt) {
   });
   const data = await res.json();
   if (!res.ok) {
-    throw new Error('HTTP ' + res.status + ': ' + JSON.stringify(data));
+    throw new Error('HTTP ' + res.status);
   }
-  const text = (data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) ? data.candidates[0].content.parts.map(function(p){return p.text;}).join('') : '';
-  return text;
+  return data?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('') || '';
 }
 
-app.post('/api/gemini', async (req, res) => {
+const PROXY_SECRET = process.env.GEMINI_PROXY_SECRET;
+
+app.post('/api/gemini', rateLimit, async (req, res) => {
+  if (PROXY_SECRET && req.headers['x-escala-key'] !== PROXY_SECRET) {
+    return res.status(401).json({ error: 'No autorizado' });
+  }
   const { prompt } = req.body || {};
-  if (!prompt) return res.status(400).json({ error: 'prompt is required' });
+  if (typeof prompt !== 'string' || !prompt.trim()) {
+    return res.status(400).json({ error: 'El campo prompt es obligatorio.' });
+  }
+  if (prompt.length > 8000) {
+    return res.status(413).json({ error: 'El prompt excede el tamaño máximo permitido.' });
+  }
+
   try {
-    if (typeof prompt === 'string' && prompt.trim() === '__LOCAL_TEST__') {
+    if (prompt.trim() === '__LOCAL_TEST__') {
       const sample = { businessType: 'retail', mainChallenge: 'ventas' };
       return res.json({ text: JSON.stringify(sample), parsed: sample });
     }
 
     if (!API_KEY) {
-      return res.status(503).json({ error: 'GEMINI_API_KEY not configured on server' });
+      return res.status(503).json({ error: 'Servicio de IA no configurado en el servidor.' });
     }
 
-    const tryModels = [normalizeModel(DEFAULT_MODEL)].concat(FALLBACK_MODELS.map(normalizeModel).filter(function(m){return m !== normalizeModel(DEFAULT_MODEL);}));
+    const tryModels = [normalizeModel(DEFAULT_MODEL)].concat(
+      FALLBACK_MODELS.map(normalizeModel).filter((m) => m !== normalizeModel(DEFAULT_MODEL))
+    );
     let usedModel = null;
     let text = null;
     let lastErr = null;
+
     for (const candidate of tryModels) {
       try {
         text = await withTimeout(callGemini(candidate, prompt), 25000);
@@ -77,12 +133,12 @@ app.post('/api/gemini', async (req, res) => {
         break;
       } catch (genErr) {
         lastErr = genErr;
-        console.warn('Model failed', candidate, genErr && genErr.message ? genErr.message : genErr);
+        console.warn('Model failed', candidate, genErr?.message || genErr);
       }
     }
 
     if (text === null && lastErr) {
-      return res.status(502).json({ error: 'All models failed: ' + lastErr.message });
+      return res.status(502).json({ error: 'No se pudo generar respuesta de IA en este momento.' });
     }
 
     let parsed = null;
@@ -91,18 +147,18 @@ app.post('/api/gemini', async (req, res) => {
       if (jsonMatch) {
         parsed = JSON.parse(jsonMatch[0]);
       }
-    } catch (e) {
+    } catch {
       parsed = null;
     }
 
     res.json({ model: usedModel, text, parsed });
   } catch (err) {
     console.error('Gemini call error:', err);
-    res.status(500).json({ error: String(err) });
+    res.status(500).json({ error: 'Error interno al procesar la solicitud.' });
   }
 });
 
-app.get('/health', (req, res) => {
+app.get('/health', (_req, res) => {
   res.json({ status: 'ok', modelDefault: DEFAULT_MODEL, fallbackModels: FALLBACK_MODELS });
 });
 

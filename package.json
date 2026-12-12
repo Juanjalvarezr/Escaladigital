@@ -19,7 +19,6 @@
     "chart.js": "^4.5.1",
     "dotenv": "^17.3.1",
     "express": "^5.2.1",
-    "firebase": "^12.9.0",
     "framer-motion": "^12.38.0",
     "lucide-react": "^0.575.0",
     "react": "^19.2.4",

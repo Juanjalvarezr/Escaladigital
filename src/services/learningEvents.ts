@@ -1,5 +1,5 @@
-import type { User as SupabaseUser } from '@supabase/supabase-js';
 import { supabase } from '../supabase';
+import { safeCallSoft } from '../utils/safeCall';
 
 export type LearningEventType =
   | 'diagnostic_completed'
@@ -33,18 +33,29 @@ export type LearningEventResult =
  * expose it directly on the user object. Keep the lookup tolerant so event
  * tracking never becomes a prerequisite for rendering learning content.
  */
-export const getCompanyIdForUser = (user?: SupabaseUser | null): string | undefined => {
-  if (!user) return undefined;
+/**
+ * Resuelve el companyId del usuario de forma tolerante: acepta SupabaseUser,
+ * objetos parciales ({id, email}) u otros shapes sin romper el tipado.
+ */
+export const getCompanyIdForUser = (user?: unknown): string | undefined => {
+  if (!user || typeof user !== 'object') return undefined;
 
-  const metadata = (user.user_metadata || {}) as Record<string, unknown>;
-  const directUser = user as SupabaseUser & { default_company_id?: unknown };
+  const u = user as { user_metadata?: unknown; default_company_id?: unknown };
+  const metadata = ((u.user_metadata || {}) as Record<string, unknown>);
   const companyId =
     metadata.defaultCompanyId ||
     metadata.default_company_id ||
-    directUser.default_company_id;
+    u.default_company_id;
 
   return typeof companyId === 'string' && companyId.trim() ? companyId : undefined;
 };
+
+/**
+ * companyId listo para eventos de aprendizaje: el de la compañía del usuario
+ * o 'personal' como fallback estable (evita undefined en analytics_events).
+ */
+export const resolveCompanyId = (user?: unknown): string =>
+  getCompanyIdForUser(user) || 'personal';
 
 const toError = (error: unknown, fallback: string): LearningEventError => ({
   message: error instanceof Error ? error.message : fallback,
@@ -115,20 +126,29 @@ export const recordLearningEvent = async (
   }
 
   try {
-    const { data, error } = await supabase
-      .from('learning_events')
-      .insert({
-        company_id: companyId,
-        user_id: input.userId || null,
-        event_type: input.eventType,
-        module_key: input.moduleKey || null,
-        lesson_key: input.lessonKey || null,
-        quiz_key: input.quizKey || null,
-        session_id: input.sessionId || null,
-        event_properties: input.eventProperties || {}
-      })
-      .select('id')
-      .maybeSingle();
+    const persisted = await safeCallSoft(
+      async () => {
+        const res = await supabase
+        .from('learning_events')
+        .insert({
+          company_id: companyId,
+          user_id: input.userId || null,
+          event_type: input.eventType,
+          module_key: input.moduleKey || null,
+          lesson_key: input.lessonKey || null,
+          quiz_key: input.quizKey || null,
+          session_id: input.sessionId || null,
+          event_properties: input.eventProperties || {}
+        })
+        .select('id')
+        .maybeSingle();
+        return res;
+      },
+      { label: 'learning_events.insert', timeoutMs: 10000, retries: 1 }
+    );
+
+    const data = persisted.ok ? persisted.value.data : null;
+    const error = persisted.ok ? persisted.value.error : new Error(persisted.error);
 
     if (error) {
       const result = { ok: false as const, error: toError(error, 'Could not persist learning event.') };

@@ -5,6 +5,7 @@ import './index.css';
 import App from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import reportWebVitals from './reportWebVitals';
+import { registerServiceWorker } from './utils/pwa';
 
 if (process.env.REACT_APP_SENTRY_DSN) {
   Sentry.init({
@@ -23,4 +24,5 @@ root.render(
   </AppErrorBoundary>
 );
 
+registerServiceWorker();
 reportWebVitals();

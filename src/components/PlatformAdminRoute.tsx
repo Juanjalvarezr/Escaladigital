@@ -1,3 +1,4 @@
+import { logger } from '../utils/logger';
 import React, { useEffect, useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useAuth } from './SupabaseAuthProvider';
@@ -27,7 +28,7 @@ const PlatformAdminRoute: React.FC<{ children: React.ReactNode }> = ({ children 
           .select('user_id')
           .eq('user_id', user.id)
           .maybeSingle();
-        console.log('PlatformAdminRoute check', { userId: user.id, data, error });
+        logger.debug('PlatformAdminRoute: verificación', { userId: user.id, hasAccess: Boolean(data), error: error?.message });
         if (!active) return;
         if (error || !data) {
           console.error('PlatformAdminRoute denied', { userId: user.id, data, error });
