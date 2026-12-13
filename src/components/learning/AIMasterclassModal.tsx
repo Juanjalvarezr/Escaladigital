@@ -6,7 +6,7 @@ import { useLearningStore } from '../../stores/useLearningStore';
 import { useAuth } from '../SupabaseAuthProvider';
 import { loadBusinessProfile, buildAIPromptContext } from '../../services/aiContext';
 import { loadGeneratedContent, saveGeneratedContent } from '../../services/aiContent';
-import { findCuratedTopicFor, registerRepositoryUsage } from '../../services/knowledgeRepository';
+import { findCuratedTopicFor, rateRepositoryTopic, registerRepositoryUsage } from '../../services/knowledgeRepository';
 import { analytics } from '../../services/analytics';
 import { resolveCompanyId } from '../../services/learningEvents';
 
@@ -43,6 +43,8 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fromCache, setFromCache] = useState(false);
+  const [rated, setRated] = useState<1 | -1 | null>(null);
+  const [servedRepoTopicId, setServedRepoTopicId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -53,6 +55,8 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
       eventProperties: { areaName, topic },
       pagePath: typeof window !== 'undefined' ? window.location.pathname : undefined
     });
+    setRated(null);
+    setServedRepoTopicId(null);
     let cancelled = false;
     const key = cacheKey(areaName, topic);
 
@@ -73,6 +77,8 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
     setError(null);
     setFromCache(false);
     setContent(null);
+    setRated(null);
+    setServedRepoTopicId(null);
 
     (async () => {
       // 1) Caché local → 2) contenido ya generado en la nube → 3) tema curado del repo → 4) generar con IA
@@ -92,6 +98,7 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
       if (cancelled) return;
       if (curated) {
         applyContent(curated.content, true);
+        setServedRepoTopicId(curated.id);
         try { window.localStorage.setItem(key, JSON.stringify(curated.content)); } catch { /* best-effort */ }
         registerRepositoryUsage(curated.id);
         void analytics.trackEvent({
@@ -136,6 +143,20 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, areaName, topic, registeredUserId]);
+
+  const handleRate = (value: 1 | -1) => {
+    if (rated) return;
+    setRated(value);
+    const score = value === 1 ? 5 : 2;
+    void analytics.trackEvent({
+      companyId: resolveCompanyId(user),
+      userId: user?.id,
+      eventName: 'content_rated',
+      eventProperties: { areaName, topic, rating: score, repositoryTopicId: servedRepoTopicId },
+      pagePath: typeof window !== 'undefined' ? window.location.pathname : undefined
+    });
+    if (servedRepoTopicId) void rateRepositoryTopic(servedRepoTopicId, score);
+  };
 
   return (
     <AnimatePresence>
@@ -279,6 +300,33 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
                         ))}
                       </ul>
                     </Section>
+                  )}
+
+                  {/* Feedback del usuario: alimenta el rating_score del cerebro */}
+                  {content && !loading && (
+                    <div className="flex items-center justify-center gap-3 pt-2">
+                      {!rated ? (
+                        <>
+                          <span className="text-xs text-gray-500">¿Te sirvió esta masterclass?</span>
+                          <button
+                            onClick={() => handleRate(1)}
+                            className="px-3 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-xs font-bold hover:bg-emerald-500/25 transition-colors"
+                          >
+                            👍 Sí
+                          </button>
+                          <button
+                            onClick={() => handleRate(-1)}
+                            className="px-3 py-1.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 text-xs font-bold hover:bg-red-500/25 transition-colors"
+                          >
+                            👎 No
+                          </button>
+                        </>
+                      ) : (
+                        <span className="text-xs text-gray-500">
+                          {rated === 1 ? '¡Gracias! Tu voto mejora el contenido de la comunidad.' : 'Gracias por tu opinión — lo tendremos en cuenta.'}
+                        </span>
+                      )}
+                    </div>
                   )}
 
                   <p className="text-[11px] text-gray-500 text-center pt-2">

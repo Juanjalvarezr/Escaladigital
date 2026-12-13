@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
 import { getKnowledgeRepositoryTopics, setRepositoryTopicCurated, RepositoryTopic } from '../services/knowledgeRepository';
+import { geminiService } from '../services/gemini';
 import { getCurriculumStats } from '../data/moduleLoader';
 import GrowthMetrics from '../components/admin/GrowthMetrics';
 
@@ -41,6 +42,13 @@ type ContentMetrics = {
 
 type TabType = 'analytics' | 'growth' | 'repository' | 'impact' | 'companies';
 
+type DemandItem = { key: string; count: number };
+type LearningEventRow = {
+  module_key: string | null;
+  lesson_key: string | null;
+  event_type: string | null;
+};
+
 const PlatformAdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('analytics');
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -51,6 +59,13 @@ const PlatformAdminPage: React.FC = () => {
   const [selectedTopic, setSelectedTopic] = useState<RepositoryTopic | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedNiche, setSelectedNiche] = useState('all');
+  const [demandTopics, setDemandTopics] = useState<DemandItem[]>([]);
+  const [demandModules, setDemandModules] = useState<DemandItem[]>([]);
+  const [genArea, setGenArea] = useState('');
+  const [genTopic, setGenTopic] = useState('');
+  const [genNiche, setGenNiche] = useState('');
+  const [genLoading, setGenLoading] = useState(false);
+  const [genMessage, setGenMessage] = useState<string | null>(null);
   
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteMessage, setInviteMessage] = useState<string | null>(null);
@@ -62,10 +77,11 @@ const PlatformAdminPage: React.FC = () => {
     const loadData = async () => {
       try {
         const since30d = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString();
+        const since90d = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
         const [
           usersRes, companiesRes, membersRes, progressRowsRes, eventsRes,
           events30dRes, diagnosticsRes, progressCountRes, quizzesRes,
-          actionsDoneRes, processesRes, topics
+          actionsDoneRes, processesRes, topics, learningRowsRes
         ] = await Promise.all([
           supabase.from('users').select('id', { count: 'exact', head: true }),
           supabase.from('companies').select('id, name, plan_key, seat_limit, subscription_status').order('created_at', { ascending: false }).limit(500),
@@ -78,7 +94,12 @@ const PlatformAdminPage: React.FC = () => {
           supabase.from('user_quizzes').select('id', { count: 'exact', head: true }),
           supabase.from('business_actions').select('id', { count: 'exact', head: true }).eq('status', 'done'),
           supabase.from('business_processes').select('id', { count: 'exact', head: true }),
-          getKnowledgeRepositoryTopics()
+          getKnowledgeRepositoryTopics(),
+          supabase.from('learning_events')
+            .select('module_key, lesson_key, event_type')
+            .gte('occurred_at', since90d)
+            .order('occurred_at', { ascending: false })
+            .limit(5000)
         ]);
 
         [
@@ -157,6 +178,22 @@ const PlatformAdminPage: React.FC = () => {
         });
 
         setTopics(topics);
+
+        // Demanda real: módulos/lecciones más consumidos en los últimos 90 días
+        const rows = (learningRowsRes.data ?? []) as LearningEventRow[];
+        const countBy = (pick: (r: LearningEventRow) => string | null) => {
+          const m = new Map<string, number>();
+          rows.forEach(r => {
+            const k = pick(r);
+            if (k) m.set(k, (m.get(k) ?? 0) + 1);
+          });
+          return Array.from(m.entries())
+            .map(([key, count]) => ({ key, count }))
+            .sort((a, b) => b.count - a.count)
+            .slice(0, 8);
+        };
+        setDemandModules(countBy(r => r.module_key));
+        setDemandTopics(countBy(r => r.lesson_key));
       } catch (loadError) {
         if (mounted) setError(loadError instanceof Error ? loadError.message : 'No se pudo cargar el panel.');
       } finally {
@@ -184,6 +221,28 @@ const PlatformAdminPage: React.FC = () => {
     const source: RepositoryTopic['source'] = next ? 'curated_standard' : 'ai_generated';
     setTopics(prev => prev.map(t => (t.id === topic.id ? { ...t, source } : t)));
     setSelectedTopic(prev => (prev?.id === topic.id ? { ...prev, source } : prev));
+  };
+
+  const generateTopic = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const area = genArea.trim();
+    const topic = genTopic.trim();
+    if (!area || !topic || genLoading) return;
+    setGenLoading(true);
+    setGenMessage(null);
+    try {
+      const niche = genNiche.trim() || 'General';
+      // generateLessonContent ya publica en ai_knowledge_repository (con dedup + embedding)
+      await geminiService.generateLessonContent(area, topic, niche);
+      const refreshed = await getKnowledgeRepositoryTopics();
+      setTopics(refreshed);
+      setGenMessage(`Tema "${topic}" generado y publicado en la librería.`);
+      setGenTopic('');
+    } catch (genError) {
+      setGenMessage(`Error al generar: ${genError instanceof Error ? genError.message : 'desconocido'}`);
+    } finally {
+      setGenLoading(false);
+    }
   };
 
   const filteredTopics = topics.filter(t => {
@@ -336,6 +395,73 @@ const PlatformAdminPage: React.FC = () => {
                     </select>
                   </div>
                 </div>
+
+                {/* Demanda detectada desde learning_events (últimos 90 días) */}
+                {(demandModules.length > 0 || demandTopics.length > 0) && (
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div className="bg-dark-secondary border border-gray-800 rounded-xl p-4">
+                      <h3 className="text-sm font-bold text-white mb-3">Módulos más consumidos</h3>
+                      <ul className="space-y-1.5">
+                        {demandModules.map(d => (
+                          <li key={d.key} className="flex justify-between text-xs">
+                            <span className="text-gray-300 truncate">{d.key}</span>
+                            <span className="text-electric-blue font-semibold ml-2">{d.count} eventos</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                    <div className="bg-dark-secondary border border-gray-800 rounded-xl p-4">
+                      <h3 className="text-sm font-bold text-white mb-3">Lecciones más completadas</h3>
+                      <ul className="space-y-1.5">
+                        {demandTopics.map(d => (
+                          <li key={d.key} className="flex justify-between text-xs">
+                            <span className="text-gray-300 truncate">{d.key}</span>
+                            <span className="text-electric-blue font-semibold ml-2">{d.count} eventos</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+
+                {/* Generación acotada de temas para brechas de contenido */}
+                <form onSubmit={generateTopic} className="bg-dark-secondary border border-gray-800 rounded-xl p-4 flex flex-col sm:flex-row gap-3 items-end">
+                  <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-3 w-full">
+                    <input
+                      type="text"
+                      placeholder="Área (ej. Ventas)"
+                      value={genArea}
+                      onChange={e => setGenArea(e.target.value)}
+                      className="bg-dark-bg border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-electric-blue"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Tema (ej. Cierre de ventas B2B)"
+                      value={genTopic}
+                      onChange={e => setGenTopic(e.target.value)}
+                      className="bg-dark-bg border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-electric-blue sm:col-span-2"
+                      required
+                    />
+                    <input
+                      type="text"
+                      placeholder="Nicho / contexto (opcional)"
+                      value={genNiche}
+                      onChange={e => setGenNiche(e.target.value)}
+                      className="bg-dark-bg border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-electric-blue sm:col-span-3"
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={genLoading || !genArea.trim() || !genTopic.trim()}
+                    className="px-4 py-2 rounded-lg bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                  >
+                    {genLoading ? 'Generando…' : '✨ Generar y publicar'}
+                  </button>
+                </form>
+                {genMessage && (
+                  <p className={`text-xs ${genMessage.startsWith('Error') ? 'text-red-400' : 'text-emerald-400'}`}>{genMessage}</p>
+                )}
 
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {filteredTopics.length === 0 ? (

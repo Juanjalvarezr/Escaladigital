@@ -14,6 +14,7 @@ export interface RepositoryTopic {
   timesGenerated: number;
   timesCompleted: number;
   ratingScore: number;
+  ratingCount?: number;
   createdAt: string;
   source: 'ai_generated' | 'curated_standard';
 }
@@ -158,6 +159,7 @@ const mapRowToTopic = (item: any): RepositoryTopic => ({
   timesGenerated: item.times_generated || 1,
   timesCompleted: item.times_completed || 0,
   ratingScore: item.rating_score || 4.9,
+  ratingCount: item.rating_count ?? 0,
   createdAt: item.created_at,
   source: item.source || 'ai_generated'
 });
@@ -202,6 +204,32 @@ const bumpCounter = async (id: string, column: 'times_generated' | 'times_comple
 /** Registra que un tema del repositorio fue servido/usado (métrica de demanda real). */
 export const registerRepositoryUsage = (topicId: string): void => {
   void bumpCounter(topicId, 'times_completed');
+};
+
+/**
+ * Registra la valoración de un usuario (1-5) y recalcula el promedio real.
+ * Best-effort: nunca lanza, el feedback también queda en analytics_events.
+ */
+export const rateRepositoryTopic = async (topicId: string, rating: number): Promise<void> => {
+  const clamped = Math.min(5, Math.max(1, Math.round(rating)));
+  try {
+    const { data } = await supabase
+      .from('ai_knowledge_repository')
+      .select('rating_score, rating_count')
+      .eq('id', topicId)
+      .maybeSingle();
+    if (!data) return;
+    const row = data as any;
+    const count = Number(row.rating_count) || 0;
+    const avg = Number(row.rating_score) || 0;
+    const nextAvg = count === 0 ? clamped : (avg * count + clamped) / (count + 1);
+    await supabase
+      .from('ai_knowledge_repository')
+      .update({ rating_score: Number(nextAvg.toFixed(2)), rating_count: count + 1 } as any)
+      .eq('id', topicId);
+  } catch (e) {
+    console.warn('No se pudo registrar valoración del tema', e);
+  }
 };
 
 /**
