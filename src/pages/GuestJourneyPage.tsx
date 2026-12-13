@@ -377,6 +377,13 @@ const GuestJourneyPage: React.FC = () => {
                   <p className="text-sm text-gray-400 mt-0.5">
                     Desliza horizontalmente o usa las flechas para explorar cada fase estratégica diseñada para tu negocio.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/ruta')}
+                    className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-electric-blue hover:text-violet transition-colors"
+                  >
+                    Ver plan paso a paso con tu progreso →
+                  </button>
                 </div>
 
                 <div className="flex items-center gap-3 self-end sm:self-auto">

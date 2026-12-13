@@ -682,20 +682,18 @@ const ProfilePage: React.FC = () => {
             <div className="space-y-6">
               <h3 className="text-lg font-semibold text-gray-900">Mi Progreso</h3>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="text-center bg-white p-4 rounded-lg shadow">
-                  <div className="text-3xl font-bold text-blue-600">{Object.values(areaProgress).reduce((acc, v) => acc + v, 0)}</div>
-                  <div className="text-gray-600">Progreso agregado (%)</div>
+              {/* Acceso directo al Radar 360 (vista completa en /progress) */}
+              <button
+                type="button"
+                onClick={() => navigate('/progress')}
+                className="w-full flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-blue-600 to-violet-600 text-white text-left hover:opacity-90 transition-opacity"
+              >
+                <div>
+                  <div className="font-bold">Ver mi Radar 360°</div>
+                  <div className="text-xs text-blue-100">Racha, dominio por área y próximos pasos recomendados</div>
                 </div>
-                <div className="text-center bg-white p-4 rounded-lg shadow">
-                  <div className="text-3xl font-bold text-green-600">{Object.values(areaProgress).filter(p => p >= 60).length}</div>
-                  <div className="text-gray-600">Áreas con avance ≥60%</div>
-                </div>
-                <div className="text-center bg-white p-4 rounded-lg shadow">
-                  <div className="text-3xl font-bold text-purple-600">{BUSINESS_AREAS.length}</div>
-                  <div className="text-gray-600">Áreas</div>
-                </div>
-              </div>
+                <span className="text-xl">→</span>
+              </button>
 
               <div className="space-y-4">
                 <h4 className="font-medium text-gray-900">Progreso por Área</h4>

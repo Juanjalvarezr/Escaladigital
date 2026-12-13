@@ -17,7 +17,7 @@ const NAV_ITEMS: NavItem[] = [
     label: 'Ruta',
     icon: '⚡',
     path: '/mi-ruta',
-    match: (p) => p === '/mi-ruta'
+    match: (p) => p === '/mi-ruta' || p === '/ruta'
   },
   {
     id: 'pillars',
