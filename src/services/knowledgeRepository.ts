@@ -1,6 +1,7 @@
 import { supabase } from '../supabase';
 import { LessonContent, QuizQuestion } from './gemini';
 import { safeCall } from '../utils/safeCall';
+import { embedText, topicEmbeddingText } from './embeddings';
 
 export interface RepositoryTopic {
   id: string;
@@ -18,6 +19,75 @@ export interface RepositoryTopic {
 }
 
 const LOCAL_REPO_KEY = 'escala:ai_knowledge_repo:v1';
+
+/* ── Similitud de temas (dedup y reutilización) ─────────────────────────── */
+
+const normalizeKey = (s: string): string =>
+  s.toLowerCase()
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
+const topicTokens = (s: string): Set<string> =>
+  new Set(normalizeKey(s).split(' ').filter((w) => w.length > 2));
+
+/** Similitud de Jaccard entre dos conjuntos de tokens (0..1). */
+const jaccard = (a: Set<string>, b: Set<string>): number => {
+  if (!a.size || !b.size) return 0;
+  let intersection = 0;
+  a.forEach((t) => { if (b.has(t)) intersection += 1; });
+  return intersection / (a.size + b.size - intersection);
+};
+
+const topicText = (t: RepositoryTopic) => `${t.title} ${t.summary || ''}`;
+
+export interface SimilarTopic extends RepositoryTopic {
+  similarity: number;
+}
+
+/**
+ * Busca temas del repositorio parecidos a `topic` dentro del área.
+ * La similitud se calcula en cliente sobre título+resumen (el repo es pequeño).
+ */
+export const findSimilarRepositoryTopics = async (
+  areaId: string,
+  topic: string,
+  options?: { niche?: string; limit?: number; minScore?: number }
+): Promise<SimilarTopic[]> => {
+  const all = await getKnowledgeRepositoryTopics(undefined, areaId || undefined);
+  const queryTokens = topicTokens(`${topic} ${options?.niche || ''}`);
+  if (!queryTokens.size) return [];
+
+  return all
+    .map((t) => ({ ...t, similarity: jaccard(queryTokens, topicTokens(topicText(t))) }))
+    .filter((t) => t.similarity >= (options?.minScore ?? 0.2))
+    .sort((a, b) => b.similarity - a.similarity)
+    .slice(0, options?.limit ?? 5);
+};
+
+/**
+ * Tema curado por un admin que coincide con área+tema. Si existe, la app lo
+ * sirve en vez de generar contenido nuevo con IA.
+ */
+export const findCuratedTopicFor = async (
+  areaId: string,
+  topic: string
+): Promise<RepositoryTopic | null> => {
+  const curated = (await getKnowledgeRepositoryTopics(undefined, areaId || undefined))
+    .filter((t) => t.source === 'curated_standard');
+  if (!curated.length) return null;
+
+  const queryTokens = topicTokens(topic);
+  let best: RepositoryTopic | null = null;
+  let bestScore = 0;
+  for (const t of curated) {
+    const score = jaccard(queryTokens, topicTokens(topicText(t)));
+    if (score > bestScore) { bestScore = score; best = t; }
+  }
+  return bestScore >= 0.35 ? best : null;
+};
 
 /**
  * Obtener todos los temas guardados en la Librería Mayor de Conocimientos (Híbrido: LocalStorage + Supabase)
@@ -48,20 +118,7 @@ export const getKnowledgeRepositoryTopics = async (
     const { data, error } = remote ?? { data: null, error: null };
 
     if (!error && data && data.length > 0) {
-      const remoteTopics: RepositoryTopic[] = data.map((item: any) => ({
-        id: item.id,
-        title: item.title,
-        niche: item.niche || 'General',
-        areaId: item.area_id || 'management',
-        summary: item.summary || '',
-        content: item.content || {},
-        quizzes: item.quizzes || [],
-        timesGenerated: item.times_generated || 1,
-        timesCompleted: item.times_completed || 0,
-        ratingScore: item.rating_score || 4.9,
-        createdAt: item.created_at,
-        source: item.source || 'ai_generated'
-      }));
+      const remoteTopics: RepositoryTopic[] = data.map(mapRowToTopic);
 
       // Fusionar topics locales y remotos evitando duplicados
       const mergedMap = new Map<string, RepositoryTopic>();
@@ -90,8 +147,95 @@ export const getKnowledgeRepositoryTopics = async (
   });
 };
 
+const mapRowToTopic = (item: any): RepositoryTopic => ({
+  id: item.id,
+  title: item.title,
+  niche: item.niche || 'General',
+  areaId: item.area_id || 'management',
+  summary: item.summary || '',
+  content: item.content || {},
+  quizzes: item.quizzes || [],
+  timesGenerated: item.times_generated || 1,
+  timesCompleted: item.times_completed || 0,
+  ratingScore: item.rating_score || 4.9,
+  createdAt: item.created_at,
+  source: item.source || 'ai_generated'
+});
+
+const readLocalTopics = (): RepositoryTopic[] => {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_REPO_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+};
+
+const writeLocalTopics = (topics: RepositoryTopic[]) => {
+  try {
+    window.localStorage.setItem(LOCAL_REPO_KEY, JSON.stringify(topics.slice(0, 100)));
+  } catch {
+    // ignore storage limits
+  }
+};
+
+const bumpCounter = async (id: string, column: 'times_generated' | 'times_completed') => {
+  try {
+    const { data } = await supabase
+      .from('ai_knowledge_repository')
+      .select(column)
+      .eq('id', id)
+      .maybeSingle();
+    const current = Number((data as any)?.[column]) || 0;
+    const update = column === 'times_generated'
+      ? { times_generated: current + 1 }
+      : { times_completed: current + 1 };
+    await supabase
+      .from('ai_knowledge_repository')
+      .update(update)
+      .eq('id', id);
+  } catch (e) {
+    console.warn('No se pudo actualizar contador del tema', e);
+  }
+};
+
+/** Registra que un tema del repositorio fue servido/usado (métrica de demanda real). */
+export const registerRepositoryUsage = (topicId: string): void => {
+  void bumpCounter(topicId, 'times_completed');
+};
+
 /**
- * Publicar automáticamente un tema generado por IA en la Librería Mayor (Supabase + LocalStorage)
+ * Marca un tema como curado ('curated_standard') o lo devuelve a generado por IA.
+ * El contenido curado tiene prioridad al servir masterclasses (ver findCuratedTopicFor).
+ */
+export const setRepositoryTopicCurated = async (
+  topicId: string,
+  curated: boolean
+): Promise<boolean> => {
+  const source: RepositoryTopic['source'] = curated ? 'curated_standard' : 'ai_generated';
+  try {
+    const { error } = await supabase
+      .from('ai_knowledge_repository')
+      .update({ source })
+      .eq('id', topicId);
+    if (error) {
+      console.warn('No se pudo actualizar la curación del tema', error);
+      return false;
+    }
+    // Reflejar en la caché local
+    const local = readLocalTopics().map((t) => (t.id === topicId ? { ...t, source } : t));
+    writeLocalTopics(local);
+    return true;
+  } catch (e) {
+    console.warn('Error al curar tema del repositorio', e);
+    return false;
+  }
+};
+
+/**
+ * Publicar automáticamente un tema generado por IA en la Librería Mayor.
+ * Si ya existe un tema casi idéntico en el área, no duplica: incrementa
+ * times_generated del existente (el "cerebro" consolida en vez de inflarse).
  */
 export const publishToKnowledgeRepository = async (topic: {
   title: string;
@@ -101,11 +245,32 @@ export const publishToKnowledgeRepository = async (topic: {
   content: LessonContent;
   quizzes?: QuizQuestion[];
 }): Promise<RepositoryTopic> => {
+  const areaId = topic.areaId || 'management';
+
+  // 0. Dedup: tema casi idéntico en la misma área → consolidar, no duplicar
+  try {
+    const similar = await findSimilarRepositoryTopics(areaId, topic.title, {
+      niche: topic.niche,
+      limit: 1,
+      minScore: 0.6
+    });
+    const dup = similar[0];
+    if (dup) {
+      const merged: RepositoryTopic = { ...dup, timesGenerated: dup.timesGenerated + 1 };
+      const local = readLocalTopics().map((t) => (t.id === dup.id ? merged : t));
+      writeLocalTopics(local);
+      void bumpCounter(dup.id, 'times_generated');
+      return merged;
+    }
+  } catch (e) {
+    console.warn('Dedup del repositorio no disponible; se publica igual', e);
+  }
+
   const newTopic: RepositoryTopic = {
     id: `topic-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
     title: topic.title,
     niche: topic.niche || 'General',
-    areaId: topic.areaId || 'management',
+    areaId,
     summary: topic.summary || topic.content.summary || '',
     content: topic.content,
     quizzes: topic.quizzes || [],
@@ -117,14 +282,9 @@ export const publishToKnowledgeRepository = async (topic: {
   };
 
   // 1. Guardado Inmediato Local (UX Ultra Rápida)
-  try {
-    const raw = window.localStorage.getItem(LOCAL_REPO_KEY);
-    const existing: RepositoryTopic[] = raw ? JSON.parse(raw) : [];
-    existing.unshift(newTopic);
-    window.localStorage.setItem(LOCAL_REPO_KEY, JSON.stringify(existing.slice(0, 100)));
-  } catch (e) {
-    console.warn('Error al guardar localmente en librería de conocimientos', e);
-  }
+  const local = readLocalTopics();
+  local.unshift(newTopic);
+  writeLocalTopics(local);
 
   // 2. Sincronización Automática en Segundo Plano a Supabase
   try {
@@ -142,6 +302,23 @@ export const publishToKnowledgeRepository = async (topic: {
       source: 'ai_generated',
       created_at: newTopic.createdAt
     });
+
+    // 3. Indexación semántica (fire-and-forget): embedding para búsqueda vectorial (RAG)
+    const embedding = await embedText(
+      topicEmbeddingText({
+        title: newTopic.title,
+        niche: newTopic.niche,
+        summary: newTopic.summary,
+        content: newTopic.content
+      }),
+      'RETRIEVAL_DOCUMENT'
+    );
+    if (embedding) {
+      await supabase
+        .from('ai_knowledge_repository')
+        .update({ embedding } as any)
+        .eq('id', newTopic.id);
+    }
   } catch (e) {
     console.warn('No se pudo guardar remotamente en Supabase (se mantiene local)', e);
   }

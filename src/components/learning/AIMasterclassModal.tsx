@@ -6,6 +6,7 @@ import { useLearningStore } from '../../stores/useLearningStore';
 import { useAuth } from '../SupabaseAuthProvider';
 import { loadBusinessProfile, buildAIPromptContext } from '../../services/aiContext';
 import { loadGeneratedContent, saveGeneratedContent } from '../../services/aiContent';
+import { findCuratedTopicFor, registerRepositoryUsage } from '../../services/knowledgeRepository';
 import { analytics } from '../../services/analytics';
 import { resolveCompanyId } from '../../services/learningEvents';
 
@@ -74,7 +75,7 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
     setContent(null);
 
     (async () => {
-      // 1) Caché local → 2) contenido ya generado en la nube → 3) generar con IA
+      // 1) Caché local → 2) contenido ya generado en la nube → 3) tema curado del repo → 4) generar con IA
       if (registeredUserId) {
         const remote = await loadGeneratedContent(registeredUserId, areaName, topic);
         if (cancelled) return;
@@ -84,6 +85,24 @@ const AIMasterclassModal: React.FC<AIMasterclassModalProps> = ({ isOpen, onClose
           setLoading(false);
           return;
         }
+      }
+
+      // Tema curado por un admin en la Librería Mayor: se sirve sin regenerar
+      const curated = await findCuratedTopicFor(areaName, topic);
+      if (cancelled) return;
+      if (curated) {
+        applyContent(curated.content, true);
+        try { window.localStorage.setItem(key, JSON.stringify(curated.content)); } catch { /* best-effort */ }
+        registerRepositoryUsage(curated.id);
+        void analytics.trackEvent({
+          companyId: resolveCompanyId(user),
+          userId: user?.id,
+          eventName: 'masterclass_served_curated',
+          eventProperties: { areaName, topic, repositoryTopicId: curated.id },
+          pagePath: typeof window !== 'undefined' ? window.location.pathname : undefined
+        });
+        setLoading(false);
+        return;
       }
 
       const profile = await loadBusinessProfile(registeredUserId);

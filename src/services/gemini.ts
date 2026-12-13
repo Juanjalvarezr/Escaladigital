@@ -223,6 +223,26 @@ export class GeminiService {
 
   async generateLessonContent(module: string, topic: string, businessContext: string): Promise<LessonContent> {
     // 🔥 PROMPT MEJORADO PARA CONTENIDO ULTRA PERSONALIZADO
+
+    // RAG (Fase B): recuperar conocimiento semántico similar del repositorio.
+    // Si pgvector/embeddings no están disponibles, knowledgeContext queda vacío
+    // y el prompt es idéntico al anterior.
+    let knowledgeContext = '';
+    try {
+      const { findSimilarByVector } = await import('./embeddings');
+      const matches = await findSimilarByVector(
+        `${module} ${topic} ${businessContext || ''}`,
+        { areaId: module, count: 3, minSimilarity: 0.6 }
+      );
+      if (matches && matches.length > 0) {
+        knowledgeContext = matches
+          .map((m) => `- ${m.title}: ${m.summary || m.title}`)
+          .join('\n');
+      }
+    } catch {
+      // Búsqueda semántica opcional: nunca bloquea la generación
+    }
+
     const enhancedPrompt = `
       ERES UN EXPERTO EMPRESARIAL DE NIVEL MUNDIAL en ${module} con 15+ años de experiencia transformando negocios como "${businessContext}".
       
@@ -324,6 +344,11 @@ export class GeminiService {
       - LONGITUD: Contenido completo pero conciso (500-800 palabras máximo)
       
       IMPORTANTE: El usuario debe sentir "¡Esto puedo aplicar HOY y me va a beneficiar inmediatamente!"
+      ${knowledgeContext ? `
+      CONOCIMIENTO DE LA BIBLIOTECA (temas ya generados y validados por la comunidad):
+      ${knowledgeContext}
+      INSTRUCCIÓN: Usa estos conocimientos como base de experiencia, pero genera una versión NUEVA y 100% personalizada para este negocio. No copies el texto literal.
+      ` : ''}
     `;
 
     try {

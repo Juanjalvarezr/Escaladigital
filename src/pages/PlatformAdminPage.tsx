@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../supabase';
-import { getKnowledgeRepositoryTopics, RepositoryTopic } from '../services/knowledgeRepository';
+import { getKnowledgeRepositoryTopics, setRepositoryTopicCurated, RepositoryTopic } from '../services/knowledgeRepository';
 import { getCurriculumStats } from '../data/moduleLoader';
 import GrowthMetrics from '../components/admin/GrowthMetrics';
 
@@ -174,6 +174,18 @@ const PlatformAdminPage: React.FC = () => {
     setInviteEmail('');
   };
 
+  const toggleTopicCurated = async (topic: RepositoryTopic) => {
+    const next = topic.source !== 'curated_standard';
+    const ok = await setRepositoryTopicCurated(topic.id, next);
+    if (!ok) {
+      setError('No se pudo actualizar la curación del tema. Verifica permisos de admin.');
+      return;
+    }
+    const source: RepositoryTopic['source'] = next ? 'curated_standard' : 'ai_generated';
+    setTopics(prev => prev.map(t => (t.id === topic.id ? { ...t, source } : t)));
+    setSelectedTopic(prev => (prev?.id === topic.id ? { ...prev, source } : prev));
+  };
+
   const filteredTopics = topics.filter(t => {
     const matchesSearch = t.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
                           t.niche.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -343,9 +355,16 @@ const PlatformAdminPage: React.FC = () => {
                             <span className="px-2.5 py-1 rounded-md text-xs font-medium bg-violet-500/10 text-violet-300 border border-violet-500/20">
                               {t.niche}
                             </span>
-                            <span className="text-xs text-amber-400 font-semibold flex items-center gap-1">
-                              ★ {t.ratingScore}
-                            </span>
+                            <div className="flex items-center gap-1.5">
+                              {t.source === 'curated_standard' && (
+                                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                  Curado
+                                </span>
+                              )}
+                              <span className="text-xs text-amber-400 font-semibold flex items-center gap-1">
+                                ★ {t.ratingScore}
+                              </span>
+                            </div>
                           </div>
                           <h4 className="font-bold text-white text-base leading-snug hover:text-electric-blue transition-colors">
                             {t.title}
@@ -425,7 +444,17 @@ const PlatformAdminPage: React.FC = () => {
                         </div>
                       )}
 
-                      <div className="mt-6 flex justify-end">
+                      <div className="mt-6 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
+                        <button
+                          onClick={() => void toggleTopicCurated(selectedTopic)}
+                          className={`px-5 py-2 font-semibold rounded-lg text-sm border transition-colors ${
+                            selectedTopic.source === 'curated_standard'
+                              ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                              : 'bg-dark-bg border-gray-600 text-gray-300 hover:border-emerald-500/50 hover:text-emerald-300'
+                          }`}
+                        >
+                          {selectedTopic.source === 'curated_standard' ? '✓ Curado — Quitar de la biblioteca oficial' : '☆ Promover a contenido curado'}
+                        </button>
                         <button
                           onClick={() => setSelectedTopic(null)}
                           className="px-5 py-2 bg-violet-600 hover:bg-violet-500 text-white font-semibold rounded-lg text-sm"

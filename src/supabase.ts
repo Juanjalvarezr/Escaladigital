@@ -664,6 +664,10 @@ export interface Database {
       update_company_member_role: { Args: Record<string, unknown>; Returns: any }
       revoke_company_invitation: { Args: Record<string, unknown>; Returns: any }
       create_company_invitation: { Args: Record<string, unknown>; Returns: any }
+      match_ai_knowledge_topics: {
+        Args: { query_embedding: number[]; match_count?: number; area_filter?: string | null }
+        Returns: { topic: Record<string, any>; similarity: number }[]
+      }
     }
     Enums: {
       [_ in never]: never

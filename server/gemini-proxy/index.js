@@ -158,6 +158,53 @@ app.post('/api/gemini', rateLimit, async (req, res) => {
   }
 });
 
+const EMBEDDING_MODEL = process.env.GEMINI_EMBEDDING_MODEL || 'gemini-embedding-001';
+const EMBEDDING_DIMS = 768;
+
+app.post('/api/embed', rateLimit, async (req, res) => {
+  if (PROXY_SECRET && req.headers['x-escala-key'] !== PROXY_SECRET) {
+    return res.status(401).json({ error: 'No autorizado' });
+  }
+  const { text, taskType } = req.body || {};
+  if (typeof text !== 'string' || !text.trim()) {
+    return res.status(400).json({ error: 'El campo text es obligatorio.' });
+  }
+  if (text.length > 8000) {
+    return res.status(413).json({ error: 'El texto excede el tamaño máximo permitido.' });
+  }
+  if (!API_KEY) {
+    return res.status(503).json({ error: 'Servicio de IA no configurado en el servidor.' });
+  }
+
+  try {
+    const body = {
+      content: { parts: [{ text: text.slice(0, 8000) }] },
+      outputDimensionality: EMBEDDING_DIMS
+    };
+    if (taskType === 'RETRIEVAL_DOCUMENT' || taskType === 'RETRIEVAL_QUERY' || taskType === 'SEMANTIC_SIMILARITY') {
+      body.taskType = taskType;
+    }
+    const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + EMBEDDING_MODEL + ':embedContent';
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': API_KEY },
+      body: JSON.stringify(body)
+    });
+    const data = await r.json();
+    if (!r.ok) {
+      return res.status(502).json({ error: 'Embedding failed: ' + JSON.stringify(data).slice(0, 300) });
+    }
+    const values = data?.embedding?.values;
+    if (!Array.isArray(values) || values.length !== EMBEDDING_DIMS) {
+      return res.status(502).json({ error: 'Unexpected embedding shape' });
+    }
+    res.json({ embedding: values, model: EMBEDDING_MODEL });
+  } catch (err) {
+    console.error('Embed error:', err);
+    res.status(500).json({ error: 'Error interno al generar embedding.' });
+  }
+});
+
 app.get('/health', (_req, res) => {
   res.json({ status: 'ok', modelDefault: DEFAULT_MODEL, fallbackModels: FALLBACK_MODELS });
 });
