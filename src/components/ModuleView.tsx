@@ -68,7 +68,7 @@ const ModuleView: React.FC<ModuleViewProps> = ({ module, onBack }) => {
           
           <div className="flex justify-between items-start mb-4">
             <div>
-              <h1 className="text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-violet">
+              <h1 className="text-2xl sm:text-3xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-violet">
                 {module.title}
               </h1>
               <p className="text-gray-400 mt-2">{module.description}</p>

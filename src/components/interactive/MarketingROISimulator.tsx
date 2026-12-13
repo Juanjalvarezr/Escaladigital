@@ -182,7 +182,7 @@ export const MarketingROISimulator: React.FC<MarketingROISimulatorProps> = ({ on
                       {r.roi >= 0 ? '+' : ''}{r.roi.toFixed(0)}% ROI
                     </span>
                   </div>
-                  <div className="grid grid-cols-4 gap-2 text-xs text-gray-400">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-gray-400">
                     <div><span className="text-white font-semibold">{r.impressions.toFixed(0)}</span> impresiones</div>
                     <div><span className="text-white font-semibold">{r.leads.toFixed(1)}</span> leads</div>
                     <div><span className="text-white font-semibold">{r.sales.toFixed(1)}</span> ventas</div>

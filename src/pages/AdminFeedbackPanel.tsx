@@ -55,8 +55,8 @@ const AdminFeedbackPanel: React.FC = () => {
   );
 
   return (
-    <div className="min-h-screen bg-gray-50 p-8">
-      <h2 className="text-3xl font-bold text-blue-800 mb-6">Panel de Feedback Profesional</h2>
+    <div className="min-h-screen bg-gray-50 p-4 sm:p-8">
+      <h2 className="text-2xl sm:text-3xl font-bold text-blue-800 mb-6">Panel de Feedback Profesional</h2>
       <div className="mb-8">
         <Bar data={chartData} options={{ responsive: true, plugins: { legend: { display: false } } }} />
       </div>

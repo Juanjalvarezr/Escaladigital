@@ -20,7 +20,7 @@ export const ModuleSidebar: React.FC<ModuleNavigationProps> = ({
   };
 
   return (
-    <aside className="w-64 bg-dark-secondary border-r border-gray-700 min-h-screen">
+    <aside className="hidden md:flex w-64 bg-dark-secondary border-r border-gray-700 min-h-screen flex-col">
       <div className="p-4">
         <h2 className="text-lg font-semibold text-white mb-6">Áreas de Crecimiento</h2>
         

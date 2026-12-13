@@ -180,21 +180,21 @@ const CertificatePage: React.FC = () => {
           <div className="absolute -top-20 -right-20 w-64 h-64 bg-violet/20 rounded-full blur-3xl" />
           <div className="absolute -bottom-20 -left-20 w-64 h-64 bg-electric-blue/20 rounded-full blur-3xl" />
 
-          <div className="relative h-full flex flex-col items-center justify-center text-center px-12 py-10">
-            <div className="text-violet text-sm font-bold tracking-[0.3em] uppercase mb-2">
+          <div className="relative h-full flex flex-col items-center justify-center text-center px-5 sm:px-12 py-10">
+            <div className="text-violet text-[10px] sm:text-sm font-bold tracking-[0.3em] uppercase mb-2">
               Escala Digital
             </div>
             <div className="w-16 h-px bg-gradient-to-r from-transparent via-violet to-transparent mb-6" />
 
-            <h1 className="text-4xl md:text-5xl font-black text-white mb-2 tracking-wide">
+            <h1 className="text-2xl sm:text-4xl md:text-5xl font-black text-white mb-2 tracking-wide">
               CERTIFICADO DE FINALIZACIÓN
             </h1>
-            <p className="text-gray-400 text-sm mb-8">
+            <p className="text-gray-400 text-xs sm:text-sm mb-8">
               {area?.name ? `Pilar: ${area.name} · ` : ''}Módulo {moduleDef?.name}
             </p>
 
-            <p className="text-gray-400 mb-2">Se otorga el presente certificado a</p>
-            <div className="text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-violet to-electric-blue mb-2">
+            <p className="text-gray-400 mb-2 text-sm">Se otorga el presente certificado a</p>
+            <div className="text-2xl sm:text-3xl md:text-4xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-violet to-electric-blue mb-2 break-words max-w-full">
               {userName}
             </div>
             <p className="text-gray-300 max-w-xl mb-8">
@@ -203,18 +203,18 @@ const CertificatePage: React.FC = () => {
               demostrando dominio de los conceptos y herramientas aplicadas a su negocio.
             </p>
 
-            <div className="flex items-end justify-between w-full max-w-2xl mt-auto">
-              <div className="text-left">
+            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4 w-full max-w-2xl mt-auto text-center sm:text-left">
+              <div>
                 <div className="text-gray-500 text-xs mb-1">Fecha de emisión</div>
                 <div className="text-white font-semibold">{certDate}</div>
               </div>
-              <div className="text-center">
-                <div className="w-40 border-b border-gray-600 mb-1" />
+              <div>
+                <div className="w-40 border-b border-gray-600 mb-1 mx-auto sm:mx-0" />
                 <div className="text-gray-500 text-xs">Equipo Escala Digital</div>
               </div>
-              <div className="text-right">
+              <div>
                 <div className="text-gray-500 text-xs mb-1">ID de verificación</div>
-                <div className="text-electric-blue font-mono text-sm">{certId}</div>
+                <div className="text-electric-blue font-mono text-xs sm:text-sm break-all">{certId}</div>
               </div>
             </div>
           </div>

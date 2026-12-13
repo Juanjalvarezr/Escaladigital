@@ -221,9 +221,9 @@ const TeamPage: React.FC = () => {
           {loading ? <p className="mt-4 text-gray-400">Cargando equipo...</p> : members.length === 0 ? <p className="mt-4 text-gray-400">Todavía no hay miembros asociados.</p> : (
             <ul className="mt-4 divide-y divide-gray-700">
               {members.map(member => (
-                <li key={member.user_id} className="flex items-center justify-between gap-4 py-3">
-                  <div><p className="font-medium">{member.display_name || 'Sin nombre'}</p><p className="text-sm text-gray-400">{member.email}</p></div>
-                  <div className="flex items-center gap-2">
+                <li key={member.user_id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <div className="min-w-0"><p className="font-medium truncate">{member.display_name || 'Sin nombre'}</p><p className="text-sm text-gray-400 truncate">{member.email}</p></div>
+                  <div className="flex items-center gap-2 flex-wrap">
                     <span className="rounded-full bg-gray-700 px-3 py-1 text-xs">{member.role === 'owner' ? 'Propietario' : member.role === 'admin' ? 'Administrador' : 'Empleado'}</span>
                     {member.role !== 'owner' && currentMember?.role === 'owner' && (
                       <>
@@ -246,8 +246,8 @@ const TeamPage: React.FC = () => {
             <h2 className="text-xl font-semibold">Invitaciones</h2>
             <ul className="mt-4 divide-y divide-gray-700">
               {invitations.map(invitation => (
-                <li key={invitation.invitation_id} className="flex items-center justify-between gap-4 py-3 text-sm">
-                  <span>{invitation.email} · {invitation.role === 'admin' ? 'Administrador' : 'Empleado'}</span>
+                <li key={invitation.invitation_id} className="flex flex-col gap-1 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                  <span className="break-all">{invitation.email} · {invitation.role === 'admin' ? 'Administrador' : 'Empleado'}</span>
                   {invitation.status === 'pending' && <button type="button" onClick={() => void revokeInvitation(invitation.invitation_id)} className="text-red-300">Revocar</button>}
                 </li>
               ))}
