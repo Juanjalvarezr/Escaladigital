@@ -176,7 +176,7 @@ const LaboratoryCatalog: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 py-8 space-y-10">
+      <main className="max-w-6xl mx-auto px-4 py-5 sm:py-6 space-y-8">
         {/* ── Simuladores ── */}
         {show('simulador') && (
           <section>

@@ -49,6 +49,19 @@ type LearningEventRow = {
   event_type: string | null;
 };
 
+// Temas semilla: uno por pilar para que el RAG tenga base desde el día 1.
+// Cada llamada genera + publica + indexa (embedding) vía generateLessonContent.
+const SEED_TOPICS: Array<{ area: string; topic: string }> = [
+  { area: 'Gerencia', topic: 'Liderazgo de equipos pequeños en PyMEs' },
+  { area: 'Ventas', topic: 'Prospección B2B sin presupuesto de marketing' },
+  { area: 'Marketing', topic: 'Posicionamiento para negocios locales' },
+  { area: 'Operaciones', topic: 'Procesos mínimos viables para PyMEs' },
+  { area: 'Finanzas', topic: 'Flujo de caja semanal para emprendedores' },
+  { area: 'Tecnología', topic: 'Herramientas digitales esenciales con poco presupuesto' },
+  { area: 'Talento', topic: 'Contratación del primer empleado' },
+  { area: 'Cliente', topic: 'Experiencia del cliente en negocios de barrio' }
+];
+
 const PlatformAdminPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('analytics');
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -66,6 +79,8 @@ const PlatformAdminPage: React.FC = () => {
   const [genNiche, setGenNiche] = useState('');
   const [genLoading, setGenLoading] = useState(false);
   const [genMessage, setGenMessage] = useState<string | null>(null);
+  const [seedLoading, setSeedLoading] = useState(false);
+  const [seedProgress, setSeedProgress] = useState<string | null>(null);
   
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteMessage, setInviteMessage] = useState<string | null>(null);
@@ -243,6 +258,34 @@ const PlatformAdminPage: React.FC = () => {
     } finally {
       setGenLoading(false);
     }
+  };
+
+  const seedBaseTopics = async () => {
+    if (seedLoading) return;
+    setSeedLoading(true);
+    setSeedProgress(null);
+    let ok = 0;
+    const failed: string[] = [];
+    for (let i = 0; i < SEED_TOPICS.length; i++) {
+      const seed = SEED_TOPICS[i];
+      setSeedProgress(`Generando ${i + 1}/${SEED_TOPICS.length}: ${seed.area} — ${seed.topic}`);
+      try {
+        // Dedup interno: si el tema ya existe, generateLessonContent lo reutiliza
+        await geminiService.generateLessonContent(seed.area, seed.topic, 'PyME');
+        ok += 1;
+      } catch {
+        failed.push(`${seed.area}: ${seed.topic}`);
+      }
+    }
+    const refreshed = await getKnowledgeRepositoryTopics();
+    setTopics(refreshed);
+    setSeedLoading(false);
+    setSeedProgress(null);
+    setGenMessage(
+      failed.length === 0
+        ? `Semilla lista: ${ok} temas base generados/publicados.`
+        : `Semilla parcial: ${ok} ok, ${failed.length} fallaron (${failed[0]}${failed.length > 1 ? '…' : ''}).`
+    );
   };
 
   const filteredTopics = topics.filter(t => {
@@ -459,6 +502,17 @@ const PlatformAdminPage: React.FC = () => {
                     {genLoading ? 'Generando…' : '✨ Generar y publicar'}
                   </button>
                 </form>
+                <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+                  <button
+                    type="button"
+                    onClick={seedBaseTopics}
+                    disabled={seedLoading || genLoading}
+                    className="px-4 py-2 rounded-lg bg-emerald-600/80 hover:bg-emerald-500 disabled:opacity-50 text-white text-xs font-bold transition-colors whitespace-nowrap"
+                  >
+                    {seedLoading ? 'Sembrando…' : '🌱 Sembrar temas base (8 pilares)'}
+                  </button>
+                  {seedProgress && <p className="text-[11px] text-gray-400 self-center">{seedProgress}</p>}
+                </div>
                 {genMessage && (
                   <p className={`text-xs ${genMessage.startsWith('Error') ? 'text-red-400' : 'text-emerald-400'}`}>{genMessage}</p>
                 )}

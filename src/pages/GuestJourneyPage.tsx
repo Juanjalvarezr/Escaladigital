@@ -358,7 +358,7 @@ const GuestJourneyPage: React.FC = () => {
       </div>
 
       {/* Contenido Dinámico con Transiciones de Tarjeta */}
-      <div className="mx-auto max-w-6xl px-5 pt-8">
+      <div className="mx-auto max-w-6xl px-5 pt-5 sm:pt-6">
         <AnimatePresence mode="wait">
           
           {/* TAB 1: HOJA DE RUTA */}
@@ -369,7 +369,7 @@ const GuestJourneyPage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.3 }}
-              className="space-y-6"
+              className="space-y-5"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-dark-secondary/60 backdrop-blur-xl border border-gray-800 p-5 rounded-2xl">
                 <div>
@@ -426,7 +426,7 @@ const GuestJourneyPage: React.FC = () => {
                       key={`${phase.phase}-${index}`}
                       whileHover={{ y: -4 }}
                       onClick={() => setActivePhase(index)}
-                      className={`min-w-[280px] sm:min-w-[340px] max-w-[380px] shrink-0 snap-start rounded-2xl border p-6 transition-all cursor-pointer ${
+                      className={`min-w-[280px] sm:min-w-[340px] max-w-[380px] shrink-0 snap-start rounded-2xl border p-5 transition-all cursor-pointer ${
                         isCurrent
                           ? 'bg-gradient-to-b from-dark-secondary to-dark-tertiary/70 border-electric-blue/70 shadow-xl shadow-electric-blue/10'
                           : 'bg-dark-secondary/60 border-gray-800 hover:border-gray-700'
@@ -478,7 +478,7 @@ const GuestJourneyPage: React.FC = () => {
               </div>
 
               {/* Banner de acción / Guardado */}
-              <div className="bg-gradient-to-r from-violet-900/40 via-dark-secondary to-electric-blue/10 border border-violet-500/30 rounded-2xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 shadow-xl">
+              <div className="bg-gradient-to-r from-violet-900/40 via-dark-secondary to-electric-blue/10 border border-violet-500/30 rounded-2xl p-5 sm:p-6 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xl">
                 <div>
                   <h3 className="text-xl font-bold text-white">¿Listo para comenzar a ejecutar este plan?</h3>
                   <p className="text-sm text-gray-300 mt-1">
@@ -509,9 +509,9 @@ const GuestJourneyPage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.3 }}
-              className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+              className="grid grid-cols-1 lg:grid-cols-3 gap-5"
             >
-              <div className="lg:col-span-2 bg-dark-secondary/60 backdrop-blur-xl border border-gray-800 p-6 sm:p-8 rounded-2xl space-y-5">
+              <div className="lg:col-span-2 bg-dark-secondary/60 backdrop-blur-xl border border-gray-800 p-5 sm:p-6 rounded-2xl space-y-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-electric-blue">Análisis de Situación Actual</span>
                 <h2 className="text-2xl font-black text-white">{diagnostic.businessType}</h2>
                 <div className="p-4 rounded-xl bg-dark-tertiary/60 border border-gray-700/60">
@@ -525,7 +525,7 @@ const GuestJourneyPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="bg-dark-secondary/60 backdrop-blur-xl border border-gray-800 p-6 rounded-2xl space-y-4 flex flex-col justify-between">
+              <div className="bg-dark-secondary/60 backdrop-blur-xl border border-gray-800 p-5 sm:p-6 rounded-2xl space-y-4 flex flex-col justify-between">
                 <div>
                   <h3 className="text-base font-bold text-white mb-1">Módulos Sugeridos</h3>
                   <p className="text-xs text-gray-400 mb-4">Áreas estratégicas recomendadas para tu negocio:</p>
@@ -561,7 +561,7 @@ const GuestJourneyPage: React.FC = () => {
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -15 }}
               transition={{ duration: 0.3 }}
-              className="max-w-3xl mx-auto bg-dark-secondary/70 backdrop-blur-2xl border border-electric-blue/30 p-6 sm:p-8 rounded-3xl shadow-2xl space-y-6"
+              className="max-w-3xl mx-auto bg-dark-secondary/70 backdrop-blur-2xl border border-electric-blue/30 p-5 sm:p-7 rounded-3xl shadow-2xl space-y-5"
             >
               <div className="flex items-center justify-between gap-4">
                 <span className="text-xs font-bold uppercase tracking-wider text-electric-blue">
@@ -631,13 +631,13 @@ const GuestJourneyPage: React.FC = () => {
       {/* MODAL INTEGRADO PARA CREAR CUENTA O GUARDAR AVANCE SIN SALIR */}
       <AnimatePresence>
         {showSaveModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/80 backdrop-blur-md">
             <motion.div
               initial={{ opacity: 0, scale: 0.95, y: 20 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 20 }}
               transition={{ duration: 0.25 }}
-              className="w-full max-w-md bg-dark-secondary border border-gray-700/80 p-6 sm:p-8 rounded-3xl shadow-2xl relative"
+              className="w-full max-w-md bg-dark-secondary border border-gray-700/80 p-5 sm:p-7 rounded-t-3xl sm:rounded-3xl shadow-2xl relative max-h-[90vh] overflow-y-auto"
             >
               <button
                 type="button"

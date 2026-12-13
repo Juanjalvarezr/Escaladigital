@@ -179,13 +179,13 @@ const PathPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 py-8">
+      <main className="max-w-3xl mx-auto px-4 py-5 sm:py-6">
         {/* Misión actual destacada */}
         {currentStep && (
           <motion.section
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-8 rounded-2xl border border-electric-blue/40 bg-gradient-to-br from-electric-blue/10 to-violet/10 p-5"
+            className="mb-5 rounded-2xl border border-electric-blue/40 bg-gradient-to-br from-electric-blue/10 to-violet/10 p-4 sm:p-5"
           >
             <p className="text-[11px] font-black uppercase tracking-wider text-electric-blue mb-1">▶ {t('Tu siguiente misión', 'Your next mission')}</p>
             <h2 className="text-lg font-black text-white">{currentStep.title}</h2>
@@ -206,7 +206,7 @@ const PathPage: React.FC = () => {
         )}
 
         {/* Timeline de misiones */}
-        <ol className="relative space-y-4 before:absolute before:left-[19px] before:top-2 before:bottom-2 before:w-px before:bg-gray-800">
+        <ol className="relative space-y-3 before:absolute before:left-[19px] before:top-2 before:bottom-2 before:w-px before:bg-gray-800">
           {steps.map((step, idx) => (
             <PathStepCard
               key={step.id}
@@ -288,8 +288,8 @@ const PathStepCard: React.FC<{
         </div>
 
         <h3 className="mt-2 font-extrabold text-white leading-snug">{step.title}</h3>
-        <p className="mt-1 text-xs text-gray-400 leading-relaxed">{step.description}</p>
-        <p className="mt-2 text-[11px] text-gray-500 italic leading-relaxed">{step.reason}</p>
+        <p className="mt-1 text-xs text-gray-400 leading-relaxed line-clamp-2">{step.description}</p>
+        <p className="mt-1.5 text-[11px] text-gray-500 italic leading-relaxed line-clamp-2">{step.reason}</p>
 
         <div className="mt-3 flex flex-wrap gap-2">
           <button

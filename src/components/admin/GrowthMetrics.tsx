@@ -32,6 +32,13 @@ interface WeekBucket {
   count: number;
 }
 
+interface LearningFunnelStage {
+  label: string;
+  users: number;
+  /** % respecto a la etapa anterior (null en la primera) */
+  conversion: number | null;
+}
+
 const EVENT_LABELS: Record<string, string> = {
   signup_completed: 'Registro completado',
   login_completed: 'Inicio de sesión',
@@ -51,11 +58,19 @@ const FUNNEL_ORDER = [
   'masterclass_generated'
 ];
 
+const LEARNING_FUNNEL_ORDER: Array<{ event: string; label: string }> = [
+  { event: 'diagnostic_completed', label: 'Diagnóstico completado' },
+  { event: 'lesson_completed', label: '≥1 lección completada' },
+  { event: 'quiz_completed', label: 'Quiz/evaluación aprobado' },
+  { event: 'action_completed', label: 'Acción aplicada al negocio' }
+];
+
 const GrowthMetrics: React.FC = () => {
   const [kpis, setKpis] = useState<Kpis | null>(null);
   const [modules, setModules] = useState<ModuleStat[]>([]);
   const [events, setEvents] = useState<EventStat[]>([]);
   const [weeks, setWeeks] = useState<WeekBucket[]>([]);
+  const [learningFunnel, setLearningFunnel] = useState<LearningFunnelStage[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -64,7 +79,8 @@ const GrowthMetrics: React.FC = () => {
 
     const load = async () => {
       try {
-        const [usersRes, diagRes, progressRes, eventsRes] = await Promise.all([
+        const since90d = new Date(Date.now() - 90 * 24 * 60 * 60 * 1000).toISOString();
+        const [usersRes, diagRes, progressRes, eventsRes, learningRes] = await Promise.all([
           supabase.from('users').select('id, created_at').limit(10000),
           supabase.from('user_diagnostics').select('id', { count: 'exact', head: true }),
           supabase
@@ -75,7 +91,12 @@ const GrowthMetrics: React.FC = () => {
             .from('analytics_events')
             .select('event_name, created_at')
             .order('created_at', { ascending: false })
-            .limit(10000)
+            .limit(10000),
+          supabase
+            .from('learning_events')
+            .select('user_id, event_type')
+            .gte('occurred_at', since90d)
+            .limit(20000)
         ]);
 
         if (!mounted) return;
@@ -167,6 +188,29 @@ const GrowthMetrics: React.FC = () => {
             label: EVENT_LABELS[ev] || ev,
             count: counts.get(ev) || 0
           }))
+        );
+
+        // Embudo de aprendizaje: usuarios únicos por etapa (learning_events, 90d)
+        if (learningRes.error) console.warn('growth: learning_events', learningRes.error);
+        const uniqueByEvent = new Map<string, Set<string>>();
+        ((learningRes.data || []) as Array<{ user_id?: string | null; event_type?: string }>).forEach((e) => {
+          if (!e.user_id || !e.event_type) return;
+          const set = uniqueByEvent.get(e.event_type) || new Set<string>();
+          set.add(e.user_id);
+          uniqueByEvent.set(e.event_type, set);
+        });
+        let prevStageUsers = 0;
+        setLearningFunnel(
+          LEARNING_FUNNEL_ORDER.map(({ event, label }) => {
+            const users = uniqueByEvent.get(event)?.size ?? 0;
+            const stage: LearningFunnelStage = {
+              label,
+              users,
+              conversion: prevStageUsers > 0 ? Math.round((users / prevStageUsers) * 100) : null
+            };
+            prevStageUsers = users;
+            return stage;
+          })
         );
 
         setKpis({
@@ -271,6 +315,51 @@ const GrowthMetrics: React.FC = () => {
           </p>
         </section>
       </div>
+
+      {/* Embudo de aprendizaje: usuarios únicos por etapa (últimos 90 días) */}
+      <section className="rounded-xl border border-gray-800 bg-dark-secondary p-5">
+        <h3 className="text-lg font-bold text-white mb-1">Embudo de aprendizaje</h3>
+        <p className="text-[11px] text-gray-500 mb-4">
+          Usuarios únicos por etapa en los últimos 90 días — mide dónde abandonan.
+        </p>
+        {learningFunnel.every((s) => s.users === 0) ? (
+          <p className="text-xs text-gray-400">Sin eventos de aprendizaje registrados aún.</p>
+        ) : (
+          <div className="space-y-3">
+            {learningFunnel.map((stage, i) => {
+              const maxUsers = Math.max(...learningFunnel.map((s) => s.users), 1);
+              const dropOff =
+                i > 0 && learningFunnel[i - 1].users > 0 && stage.users < learningFunnel[i - 1].users
+                  ? Math.round((1 - stage.users / learningFunnel[i - 1].users) * 100)
+                  : null;
+              return (
+                <div key={stage.label}>
+                  <div className="flex justify-between text-xs mb-1">
+                    <span className="text-gray-300">
+                      {i + 1}. {stage.label}
+                      {dropOff !== null && dropOff > 0 && (
+                        <span className="ml-2 text-amber-400/90 font-semibold">−{dropOff}% aquí</span>
+                      )}
+                    </span>
+                    <span className="text-white font-mono">
+                      {stage.users}
+                      {stage.conversion !== null && (
+                        <span className="text-gray-500 ml-1">({stage.conversion}% conv.)</span>
+                      )}
+                    </span>
+                  </div>
+                  <div className="w-full bg-gray-800 rounded-full h-2.5">
+                    <div
+                      className="h-2.5 rounded-full bg-gradient-to-r from-emerald-500 via-electric-blue to-violet"
+                      style={{ width: `${(stage.users / maxUsers) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {/* Módulos más usados */}
       <section className="rounded-xl border border-gray-800 bg-dark-secondary p-5">
