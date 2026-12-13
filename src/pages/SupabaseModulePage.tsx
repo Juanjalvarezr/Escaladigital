@@ -408,8 +408,8 @@ const SupabaseModulePage: React.FC = () => {
           </div>
 
           {/* Content Overview */}
-          <div className="bg-dark-secondary rounded-xl border border-gray-700 p-6 mb-6">
-            <h2 className="text-xl font-semibold text-white mb-4">Contenido del Módulo</h2>
+          <div className="bg-dark-secondary rounded-xl border border-gray-700 p-5 sm:p-6 mb-4 sm:mb-6">
+            <h2 className="text-lg sm:text-xl font-semibold text-white mb-3">Contenido del Módulo</h2>
             
             <div className="space-y-3">
               {Array.from({ length: totalLessons }, (_, index) => {
@@ -421,7 +421,7 @@ const SupabaseModulePage: React.FC = () => {
                 return (
                   <div 
                     key={lessonNumber}
-                    className={`flex items-center justify-between p-4 rounded-lg border ${
+                    className={`flex items-center justify-between p-3 rounded-lg border ${
                       isLessonCompleted ? 'bg-green-500/10 border-green-500/30' :
                       isCurrentLesson ? 'bg-violet/10 border-violet/30' :
                       isLocked ? 'bg-gray-700/30 border-gray-600' :
@@ -476,8 +476,8 @@ const SupabaseModulePage: React.FC = () => {
 
           {/* Quiz Section */}
           {completedLessons === totalLessons && (
-            <div className="bg-dark-secondary rounded-xl border border-gray-700 p-6 mb-6">
-              <h2 className="text-xl font-semibold text-white mb-4">Evaluación Final</h2>
+            <div className="bg-dark-secondary rounded-xl border border-gray-700 p-5 sm:p-6 mb-4 sm:mb-6">
+              <h2 className="text-lg sm:text-xl font-semibold text-white mb-3">Evaluación Final</h2>
               
               <div className="flex items-center justify-between">
                 <div>
@@ -548,8 +548,8 @@ const SupabaseModulePage: React.FC = () => {
           </div>
 
           {showAuthGate && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-              <div className="w-full max-w-md rounded-xl border border-gray-700 bg-dark-secondary p-5">
+            <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4">
+              <div className="w-full max-w-md rounded-t-2xl sm:rounded-xl border border-gray-700 bg-dark-secondary p-5 max-h-[85vh] overflow-y-auto">
                 <div className="text-white font-semibold text-lg">Guarda tu progreso</div>
                 <div className="mt-1 text-gray-300 text-sm">
                   Puedes explorar <span className="text-white font-medium">{FREE_LESSONS_PER_MODULE} lecciones por módulo</span> sin cuenta.

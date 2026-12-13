@@ -16,6 +16,7 @@ import { fetchAreaProgress } from '../hooks/useAreaProgress';
 import { createEmptyProgress, type ProgressData } from '../services/progressService';
 import { ArrowRight, BarChart3 } from 'lucide-react';
 import { useLanguageStore } from '../stores/useLanguageStore';
+import { ExpandableCard } from '../components/mobile/ExpandableCard';
 
 const DashboardPage: React.FC = () => {
   const { user } = useAuth();
@@ -110,54 +111,35 @@ const DashboardPage: React.FC = () => {
         onClose={() => setShowDailyChallenge(false)}
       />
 
-      {/* Focused 3-block container with generous whitespace */}
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-8">
-        {/* BLOQUE 1: Saludo + Racha & Nivel + Modo de Trabajo */}
-        <section className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-white">
-                {t('Hola', 'Hi')}, {firstName}
-              </h1>
-              <p className="text-sm text-gray-400 mt-1">
-                {businessName ? (
-                  <>
-                    {t('Construyendo', 'Building')} <strong className="text-white">{businessName}</strong> · {t('Un paso medible a la vez.', 'One measurable step at a time.')}
-                  </>
-                ) : (
-                  t('Elige un enfoque breve para avanzar hoy en tu negocio.', 'Pick a quick focus to move your business forward today.')
-                )}
-              </p>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/progress')}
-              className="self-start sm:self-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#13182B] hover:bg-[#1B223C] border border-white/10 text-xs font-bold text-gray-200 transition-colors"
-            >
-              <BarChart3 className="w-4 h-4 text-electric-blue" />
-              <span>{t('Ver mi Radar 360°', 'View my 360° Radar')}</span>
-            </button>
+      {/* Modo Guiado: una decisión visible, todo lo demás progresivo */}
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 space-y-5">
+        {/* 1. Header compacto: saludo + radar en una sola línea */}
+        <header className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white truncate">
+              {t('Hola', 'Hi')}, {firstName}
+            </h1>
+            <p className="text-xs sm:text-sm text-gray-400 truncate">
+              {businessName
+                ? `${t('Construyendo', 'Building')} ${businessName}`
+                : t('Un paso medible a la vez.', 'One measurable step at a time.')}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={() => navigate('/progress')}
+            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#13182B] hover:bg-[#1B223C] border border-white/10 text-[11px] font-bold text-gray-200 transition-colors"
+          >
+            <BarChart3 className="w-3.5 h-3.5 text-electric-blue" />
+            <span className="hidden sm:inline">{t('Radar 360°', '360° Radar')}</span>
+          </button>
+        </header>
 
+        {/* 2. Héroe: racha + siguiente paso (la única decisión del día) */}
+        <section aria-labelledby="next-step-title" className="space-y-4">
           <StreakLevelWidget onOpenDailyChallenge={() => setShowDailyChallenge(true)} />
 
-          <div className="rounded-2xl border border-white/10 bg-[#13182B]/80 px-4 py-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-gray-400 mb-2">
-              {t('Explorar por formato', 'Explore by format')}
-            </p>
-            <FormatFilterPills
-              value="todos"
-              onChange={(f: ContentFormat | 'todos') => {
-                if (f !== 'todos') navigate(`/laboratorio?format=${f}`);
-              }}
-            />
-          </div>
-        </section>
-
-        {/* BLOQUE 2: Tarjeta Protagonista Única ("Tu siguiente paso de hoy") */}
-        <section aria-labelledby="next-step-title" className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <div className="lg:col-span-8 rounded-3xl border border-violet-500/30 bg-gradient-to-br from-[#13182B] via-[#1B223C] to-[#13182B] p-6 sm:p-7 flex flex-col justify-between gap-5 shadow-xl">
+          <div className="rounded-3xl border border-violet-500/30 bg-gradient-to-br from-[#13182B] via-[#1B223C] to-[#13182B] p-5 sm:p-7 flex flex-col justify-between gap-5 shadow-xl">
             <div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300 bg-violet-500/15 border border-violet-500/30 px-2.5 py-0.5 rounded-full">
                 🎯 {t('Tu siguiente paso de hoy', 'Your next step today')} · 4 min
@@ -195,35 +177,95 @@ const DashboardPage: React.FC = () => {
               </button>
 
               {diagnostic && (
-                <button
-                  type="button"
-                  onClick={() => navigate('/mi-ruta')}
-                  className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0B0F19]/60 hover:bg-[#1B223C] px-4 py-3 text-xs sm:text-sm font-bold text-gray-200 transition-colors"
-                >
-                  <span>⚡ {t('Ver mi ruta completa', 'View my full roadmap')}</span>
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/mi-ruta')}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0B0F19]/60 hover:bg-[#1B223C] px-4 py-3 text-xs sm:text-sm font-bold text-gray-200 transition-colors"
+                  >
+                    <span>⚡ {t('Ver mi ruta completa', 'View my full roadmap')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('/laboratorio')}
+                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-[#0B0F19]/60 hover:bg-[#1B223C] px-4 py-3 text-xs sm:text-sm font-bold text-gray-200 transition-colors"
+                  >
+                    <span>🛠️ {t('Ir al laboratorio', 'Go to lab')}</span>
+                  </button>
+                </>
               )}
             </div>
           </div>
 
-          <div className="lg:col-span-4">
-            <DailyRetentionWidget onOpenModal={() => setShowDailyChallenge(true)} />
+          <DailyRetentionWidget onOpenModal={() => setShowDailyChallenge(true)} />
+        </section>
+
+        {/* 3. Tira compacta de pilares (scroll horizontal, una fila) */}
+        <section aria-label={t('Tus pilares', 'Your pillars')}>
+          <div className="flex items-center justify-between mb-2.5">
+            <h2 className="text-sm font-bold text-white flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-electric-blue" />
+              {t('Tus pilares', 'Your pillars')}
+            </h2>
+            <span className="text-[11px] text-gray-500">
+              {completedLessonsTotal > 0
+                ? `${completedLessonsTotal} ${t('lecciones', 'lessons')}`
+                : t('Toca un pilar para empezar', 'Tap a pillar to start')}
+            </span>
+          </div>
+          <div className="flex gap-2.5 overflow-x-auto pb-2 hide-scrollbar -mx-4 px-4 sm:mx-0 sm:px-0">
+            {BUSINESS_AREAS.map((area) => {
+              const ap = progress[area.id];
+              const pct = ap && ap.totalLessons > 0
+                ? Math.round((ap.completedLessons / ap.totalLessons) * 100)
+                : 0;
+              const status = getAreaStatus(area.id);
+              return (
+                <button
+                  key={area.id}
+                  type="button"
+                  onClick={() => handleAreaClick(area.id)}
+                  onMouseEnter={() => prefetchArea(area.id)}
+                  onFocus={() => prefetchArea(area.id)}
+                  className="flex-shrink-0 w-[104px] rounded-2xl border border-white/10 bg-[#13182B] hover:border-violet-500/40 hover:bg-[#1B223C] p-3 text-left transition-all"
+                >
+                  <div className="flex items-center justify-between mb-1.5">
+                    <span className="text-lg">{area.icon}</span>
+                    {status === 'Completado' && <span className="text-emerald-400 text-xs">✓</span>}
+                  </div>
+                  <div className="text-xs font-bold text-white truncate">{area.name}</div>
+                  <div className="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
+                    <div
+                      className="h-full rounded-full bg-gradient-to-r from-electric-blue to-violet"
+                      style={{ width: `${pct}%` }}
+                    />
+                  </div>
+                  <div className="mt-1 text-[10px] text-gray-500">{pct}%</div>
+                </button>
+              );
+            })}
           </div>
         </section>
 
-        {/* BLOQUE 3: Grid Limpio de los 8 Pilares de Escalamiento */}
-        <section aria-labelledby="pillars-heading" className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-            <h2 id="pillars-heading" className="text-lg sm:text-xl font-bold text-white flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-electric-blue" />
-              <span>{t('Los 8 Pilares de tu Empresa', 'The 8 Pillars of Your Business')}</span>
-            </h2>
-            <span className="text-xs text-gray-400">
-              {t('Selecciona un pilar para ver sus cursos, talleres y simuladores', 'Select a pillar to see its courses, workshops and simulators')}
-            </span>
-          </div>
+        {/* 4. Exploración bajo demanda: formatos y catálogo completo colapsados */}
+        <ExpandableCard title={t('Explorar por formato', 'Explore by format')} icon="🧰" className="bg-[#13182B]/70">
+          <FormatFilterPills
+            value="todos"
+            onChange={(f: ContentFormat | 'todos') => {
+              if (f !== 'todos') navigate(`/laboratorio?format=${f}`);
+            }}
+          />
+          <p className="text-[11px] text-gray-500 mt-3">
+            {t('Cursos, talleres con entregable y simuladores de decisión.', 'Courses, workshops with deliverables and decision simulators.')}
+          </p>
+        </ExpandableCard>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+        <ExpandableCard
+          title={t('Ver los 8 pilares en detalle', 'View all 8 pillars in detail')}
+          icon="🏗️"
+          className="bg-[#13182B]/70"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5 pt-1">
             {BUSINESS_AREAS.map((area, index) => (
               <div
                 key={area.id}
@@ -239,7 +281,7 @@ const DashboardPage: React.FC = () => {
               </div>
             ))}
           </div>
-        </section>
+        </ExpandableCard>
       </main>
     </div>
   );
