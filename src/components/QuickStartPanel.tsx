@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { motion } from 'framer-motion';
 import { writeUserDiagnostic } from '../utils/userScopedStorage';
 import { useLearningStore } from '../stores/useLearningStore';
 import { DiagnosticResult } from '../services/gemini';
@@ -91,7 +92,37 @@ const QuickStartPanel: React.FC<QuickStartPanelProps> = ({ onDone }) => {
   };
 
   return (
-    <div id="quick-start" className="mt-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-white/5 p-4 text-left backdrop-blur-lg sm:p-6 scroll-mt-6">
+    <div id="quick-start" className="relative mt-8 w-full max-w-2xl overflow-hidden rounded-2xl border border-cyan-400/20 bg-gradient-to-br from-[#0d1526]/90 via-[#101a33]/90 to-[#0d1526]/90 p-4 text-left backdrop-blur-lg sm:p-6 scroll-mt-6">
+      {/* Fondo digital animado: orbes de gradiente + grid sutil */}
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div
+          className="absolute inset-0 opacity-[0.15]"
+          style={{
+            backgroundImage:
+              'linear-gradient(rgba(56,189,248,0.35) 1px, transparent 1px), linear-gradient(90deg, rgba(56,189,248,0.35) 1px, transparent 1px)',
+            backgroundSize: '36px 36px',
+            maskImage: 'radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%)',
+            WebkitMaskImage: 'radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%)'
+          }}
+        />
+        <motion.div
+          animate={{ x: [0, 30, -10, 0], y: [0, -20, 10, 0], scale: [1, 1.15, 0.95, 1] }}
+          transition={{ duration: 14, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-16 -left-10 w-56 h-56 rounded-full bg-cyan-500/25 blur-3xl"
+        />
+        <motion.div
+          animate={{ x: [0, -25, 15, 0], y: [0, 15, -10, 0], scale: [1, 0.9, 1.1, 1] }}
+          transition={{ duration: 17, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
+          className="absolute -bottom-14 -right-8 w-64 h-64 rounded-full bg-violet-600/25 blur-3xl"
+        />
+        <motion.div
+          animate={{ x: [0, 20, -20, 0] }}
+          transition={{ duration: 11, repeat: Infinity, ease: 'easeInOut', delay: 4 }}
+          className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-72 h-24 rounded-full bg-blue-500/15 blur-3xl"
+        />
+      </div>
+
+      <div className="relative">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300">Ruta rápida</p>
@@ -159,6 +190,7 @@ const QuickStartPanel: React.FC<QuickStartPanelProps> = ({ onDone }) => {
         >
           Ver mi ruta y mi primer taller →
         </button>
+      </div>
       </div>
     </div>
   );
