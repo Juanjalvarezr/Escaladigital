@@ -309,6 +309,8 @@ const ProgressPage: React.FC = () => {
             areaId="management"
             title="Tu historia empieza hoy"
             description="Completa una lección o un reto diario para ver aquí tu evolución."
+            actionLabel="Ir a mi ruta →"
+            onAction={() => navigate('/mi-ruta')}
           />
         </div>
       )}

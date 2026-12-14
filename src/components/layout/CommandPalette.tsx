@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, ArrowRight } from 'lucide-react';
 import { BUSINESS_AREAS, MODULE_CATALOG } from '../../types';
 import { soundEffects } from '../../utils/soundEffects';
+import { useLearningStore } from '../../stores/useLearningStore';
 
 interface CommandItem {
   id: string;
@@ -23,6 +24,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const learningTimeline = useLearningStore((s) => s.learningTimeline);
 
   useEffect(() => {
     if (!isOpen) {
@@ -32,6 +34,20 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
   }, [isOpen]);
 
   const items: CommandItem[] = useMemo(() => {
+    // "Continuar donde quedaste": último pilar con actividad real
+    const lastAreaId = learningTimeline?.find((e) => e.areaId)?.areaId;
+    const lastArea = BUSINESS_AREAS.find((a) => a.id === lastAreaId);
+    const continueItems: CommandItem[] = lastArea
+      ? [{
+          id: 'continue-here',
+          title: `▶️ Continuar en ${lastArea.name}`,
+          subtitle: 'Tu último pilar con actividad',
+          icon: '▶️',
+          path: `/area/${lastArea.id}`,
+          category: 'Navegación'
+        }]
+      : [];
+
     const navItems: CommandItem[] = [
       { id: 'nav-hoy', title: 'Hoy (Inicio)', subtitle: 'Tu siguiente paso y pilares', icon: '🎯', path: '/dashboard', category: 'Navegación' },
       { id: 'nav-ruta', title: 'Mi Ruta IA', subtitle: 'Plan personalizado paso a paso', icon: '⚡', path: '/mi-ruta', category: 'Navegación' },
@@ -77,8 +93,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({ isOpen, onClose 
       category: 'Talleres'
     }));
 
-    return [...navItems, ...moduleItems, ...areaItems, ...simItems, ...workshopItems];
-  }, []);
+    return [...continueItems, ...navItems, ...moduleItems, ...areaItems, ...simItems, ...workshopItems];
+  }, [learningTimeline]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -10,6 +10,7 @@ import { useLearningStore } from '../stores/useLearningStore';
 import { motion } from 'framer-motion';
 import { BookOpen, Clock, CheckCircle2, ArrowRight, Lock, FlaskConical } from 'lucide-react';
 import { soundEffects } from '../utils/soundEffects';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 const AreaPage: React.FC = () => {
   const { areaId } = useParams<{ areaId: string }>();
@@ -48,8 +49,14 @@ const AreaPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-dark-bg flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-electric-blue"></div>
+      <div className="min-h-screen bg-dark-bg text-white pb-12">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 py-6 space-y-4">
+          <div className="h-4 w-40 rounded bg-gray-800 animate-pulse" />
+          <div className="h-24 rounded-2xl bg-gray-800/60 animate-pulse" />
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-36 rounded-2xl bg-gray-800/40 animate-pulse" style={{ animationDelay: `${i * 120}ms` }} />
+          ))}
+        </div>
       </div>
     );
   }
@@ -94,6 +101,7 @@ const AreaPage: React.FC = () => {
 
       {/* Main Content: ruta por fases (stepper) */}
       <main className="max-w-3xl mx-auto px-4 sm:px-6 py-5 sm:py-6">
+        <Breadcrumbs items={[{ label: area.name }]} className="mb-4" />
         <div className="mb-6 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
           <div>
             <h2 className="text-xl font-bold text-white mb-1">

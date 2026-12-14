@@ -234,13 +234,22 @@ const DashboardPage: React.FC = () => {
                     {status === 'Completado' && <span className="text-emerald-400 text-xs">✓</span>}
                   </div>
                   <div className="text-xs font-bold text-white truncate">{area.name}</div>
-                  <div className="mt-1.5 h-1 rounded-full bg-white/10 overflow-hidden">
+                  <div className="mt-1 h-1 rounded-full bg-white/10 overflow-hidden">
                     <div
                       className="h-full rounded-full bg-gradient-to-r from-electric-blue to-violet"
                       style={{ width: `${pct}%` }}
                     />
                   </div>
-                  <div className="mt-1 text-[10px] text-gray-500">{pct}%</div>
+                  <div className="mt-1 flex items-center justify-between">
+                    <span className="text-[10px] text-gray-500">{pct}%</span>
+                    <span className="text-[9px] font-bold text-gray-400 truncate max-w-[60px]">
+                      {pct >= 100
+                        ? t('Repasar', 'Review')
+                        : pct > 0 && ap
+                        ? `${t('Lección', 'Lesson')} ${ap.completedLessons + 1}`
+                        : t('Empezar', 'Start')}
+                    </span>
+                  </div>
                 </button>
               );
             })}

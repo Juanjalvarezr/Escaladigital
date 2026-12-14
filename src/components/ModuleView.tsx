@@ -2,6 +2,8 @@ import React from 'react';
 import { useState } from 'react';
 import { useAuth } from './SupabaseAuthProvider';
 import { supabase } from '../supabase';
+import Breadcrumbs from './ui/Breadcrumbs';
+import { BUSINESS_AREAS } from '../types';
 import type { SalesModuleContent } from '../data/modules/sales.module';
 
 interface ModuleViewProps {
@@ -50,6 +52,9 @@ const ModuleView: React.FC<ModuleViewProps> = ({ module, onBack }) => {
   };
 
   const completionPercentage = Math.round((completedLessons.length / module.lessons.length) * 100);
+  const allLessonsDone = completedLessons.length >= module.lessons.length;
+  const areaId = (module.moduleId || '').split('-')[0];
+  const areaName = BUSINESS_AREAS.find(a => a.id === areaId)?.name || 'Módulo';
 
   if (!currentLessonData) {
     return <div className="text-white p-8">Cargando...</div>;
@@ -58,12 +63,19 @@ const ModuleView: React.FC<ModuleViewProps> = ({ module, onBack }) => {
   return (
     <div className="min-h-screen bg-dark-bg text-white">
       <header className="bg-dark-secondary border-b border-gray-800 sticky top-0 z-20">
-        <div className="max-w-7xl mx-auto px-4 py-6">
+        <div className="max-w-7xl mx-auto px-4 py-5 sm:py-6">
+          <Breadcrumbs
+            className="mb-3"
+            items={[
+              { label: areaName, path: `/area/${areaId}` },
+              { label: module.title }
+            ]}
+          />
           <button
             onClick={onBack}
-            className="mb-4 text-gray-400 hover:text-electric-blue flex items-center gap-2 transition"
+            className="mb-4 text-xs text-gray-500 hover:text-electric-blue flex items-center gap-1.5 transition"
           >
-            ← Volver
+            ← Volver a {areaName}
           </button>
           
           <div className="flex justify-between items-start mb-4">
@@ -93,7 +105,7 @@ const ModuleView: React.FC<ModuleViewProps> = ({ module, onBack }) => {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
+      <main className="max-w-7xl mx-auto px-4 py-5 sm:py-6">
         <div className="flex gap-4 mb-8 border-b border-gray-800 pb-4 overflow-x-auto">
           {(['lessons', 'resources', 'tools', 'templates'] as const).map(tab => (
             <button
@@ -116,7 +128,7 @@ const ModuleView: React.FC<ModuleViewProps> = ({ module, onBack }) => {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           <div className="lg:col-span-2">
             {activeTab === 'lessons' && (
-              <div className="bg-dark-secondary border border-electric-blue/30 rounded-xl p-8">
+              <div className="bg-dark-secondary border border-electric-blue/30 rounded-xl p-5 sm:p-8">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <div className="text-sm text-electric-blue font-semibold mb-1">
@@ -181,7 +193,22 @@ const ModuleView: React.FC<ModuleViewProps> = ({ module, onBack }) => {
                   </div>
                 </div>
 
-                <div className="flex gap-4 pt-6 border-t border-gray-700">
+                {allLessonsDone && (
+                  <div className="mb-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div className="text-emerald-300 font-black text-sm">🎉 Fase completada</div>
+                      <div className="text-xs text-gray-400 mt-0.5">Completaste las {module.lessons.length} lecciones de {module.title}.</div>
+                    </div>
+                    <button
+                      onClick={onBack}
+                      className="shrink-0 px-4 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 text-xs font-bold hover:bg-emerald-500/30 transition"
+                    >
+                      Volver a {areaName} →
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex gap-3 sm:gap-4 pt-6 border-t border-gray-700">
                   <button
                     onClick={handlePreviousLesson}
                     disabled={currentLesson === 1}

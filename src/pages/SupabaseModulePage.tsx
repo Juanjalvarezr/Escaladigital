@@ -18,6 +18,7 @@ import TALENT_MODULE from '../data/modules/talent.module';
 import TECHNOLOGY_MODULE from '../data/modules/technology.module';
 import CUSTOMER_MODULE from '../data/modules/customer.module';
 import { LESSONS_PER_MODULE } from '../data/courseConfig';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 interface ModuleProgress {
   status: 'not_started' | 'in_progress' | 'completed';
@@ -331,8 +332,15 @@ const SupabaseModulePage: React.FC = () => {
       <main className="flex-1 p-4 sm:p-6">
         <div className="max-w-4xl mx-auto">
           {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center space-x-4 mb-4">
+          <div className="mb-6">
+            <Breadcrumbs
+              className="mb-3"
+              items={[
+                { label: areaMeta?.name || 'Área', path: `/area/${normalizedAreaId}` },
+                { label: module.name }
+              ]}
+            />
+            <div className="flex items-center space-x-4">
               <span className="text-4xl">{areaMeta?.icon || '📘'}</span>
               <div>
                 <h1 className="text-2xl sm:text-3xl font-bold text-white">{module.name}</h1>

@@ -18,6 +18,7 @@ import { useLearningStore } from '../stores/useLearningStore';
 import { useLanguageStore } from '../stores/useLanguageStore';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { completeLabItemUnified } from '../services/labProgress';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 import { analytics } from '../services/analytics';
 import { resolveCompanyId } from '../services/learningEvents';
 
@@ -360,14 +361,15 @@ const LaboratoryRunner: React.FC = () => {
     completeLabItemUnified(user, sim.areaId, 'simulador', sim.title, 'laboratory');
   };
 
-  const backBar = (
-    <div className="max-w-3xl mx-auto px-4 pt-6">
-      <button
-        onClick={back}
-        className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-electric-blue transition-colors mb-4"
-      >
-        <ArrowLeft className="w-3.5 h-3.5" /> {t('Volver al Laboratorio', 'Back to Laboratory')}
-      </button>
+  const backBar = (current: string) => (
+    <div className="max-w-3xl mx-auto px-4 pt-5">
+      <Breadcrumbs
+        className="mb-4"
+        items={[
+          { label: t('Laboratorio', 'Laboratory'), path: '/laboratorio' },
+          { label: current }
+        ]}
+      />
     </div>
   );
 
@@ -377,10 +379,14 @@ const LaboratoryRunner: React.FC = () => {
     const preset = resolveSimulatorPreset(sector);
     return (
       <div className="min-h-screen bg-dark-bg text-white pb-16">
-        <div className="max-w-3xl mx-auto px-4 pt-6">
-          <button onClick={back} className="flex items-center gap-1.5 text-xs font-bold text-gray-400 hover:text-electric-blue transition-colors mb-4">
-            <ArrowLeft className="w-3.5 h-3.5" /> {t('Volver al Laboratorio', 'Back to Laboratory')}
-          </button>
+        <div className="max-w-3xl mx-auto px-4 pt-5">
+          <Breadcrumbs
+            className="mb-4"
+            items={[
+              { label: t('Laboratorio', 'Laboratory'), path: '/laboratorio' },
+              { label: sim.title }
+            ]}
+          />
           <header className="mb-6">
             <FormatBadge format="simulador" detail={lang === 'en' ? 'Interactive lab' : 'Laboratorio interactivo'} />
             <h1 className="text-2xl font-black mt-2">{sim.title}</h1>
@@ -400,8 +406,8 @@ const LaboratoryRunner: React.FC = () => {
     const cfg = WORKSHOP_CONFIG[areaId] || WORKSHOP_CONFIG['default'];
     return (
       <div className="min-h-screen bg-dark-bg text-white">
-        <div className="max-w-3xl mx-auto px-4 pt-6">
-          {backBar}
+        <div className="max-w-3xl mx-auto px-4 pt-5">
+          {backBar(cfg.title)}
           <header className="mb-6">
             <FormatBadge format="taller" detail={lang === 'en' ? 'Practical deliverable' : 'Entregable práctico'} />
             <h1 className="text-2xl font-black mt-2 flex items-center gap-2">
