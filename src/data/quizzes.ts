@@ -1,3 +1,5 @@
+import { advancedQuizzesByArea } from './quizzesAdvanced';
+
 // Quizzes funcionales para cada módulo con evaluación y calificación
 
 export interface QuizQuestion {
@@ -550,22 +552,27 @@ export const customerQuizzes: Quiz[] = [
 ];
 
 // Registro consolidado de todos los quizzes por área
+// (los módulos -1/-2/-3 de cada área comparten el arreglo de su pilar)
 export const allQuizzes: Record<string, Quiz[]> = {
-  management: managementQuizzes,
-  sales: salesQuizzes,
-  marketing: marketingQuizzes,
-  operations: operationsQuizzes,
-  finance: financeQuizzes,
-  technology: technologyQuizzes,
-  talent: talentQuizzes,
-  customer: customerQuizzes
+  management: [...managementQuizzes, ...(advancedQuizzesByArea.management || [])],
+  sales: [...salesQuizzes, ...(advancedQuizzesByArea.sales || [])],
+  marketing: [...marketingQuizzes, ...(advancedQuizzesByArea.marketing || [])],
+  operations: [...operationsQuizzes, ...(advancedQuizzesByArea.operations || [])],
+  finance: [...financeQuizzes, ...(advancedQuizzesByArea.finance || [])],
+  technology: [...technologyQuizzes, ...(advancedQuizzesByArea.technology || [])],
+  talent: [...talentQuizzes, ...(advancedQuizzesByArea.talent || [])],
+  customer: [...customerQuizzes, ...(advancedQuizzesByArea.customer || [])]
 };
 
-// Función para obtener quizzes por módulo
+// Función para obtener quizzes por módulo.
+// Prefiere el quiz exacto del módulo (sales-2 → su propia evaluación);
+// si no existe, devuelve los quizzes del área como respaldo.
 export const getQuizzesByModule = (moduleId: string): Quiz[] => {
   const cleanId = moduleId.toLowerCase().replace(/^quiz-/, '');
   const areaId = cleanId.split('-')[0];
-  return allQuizzes[areaId] || [];
+  const areaQuizzes = allQuizzes[areaId] || [];
+  const exact = areaQuizzes.filter((quiz) => quiz.moduleId.toLowerCase() === cleanId);
+  return exact.length > 0 ? exact : areaQuizzes;
 };
 
 // Función inteligente para obtener quiz específico con tolerancia a prefijos y formatos
