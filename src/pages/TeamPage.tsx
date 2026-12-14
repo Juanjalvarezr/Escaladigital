@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { supabase } from '../supabase';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
+import { BUSINESS_AREAS, MODULE_CATALOG } from '../types';
 
 type TeamMember = {
   user_id: string;
@@ -28,12 +29,51 @@ type TeamMetrics = {
   completed_actions: number;
 };
 
+type MemberProgress = {
+  user_id: string;
+  display_name: string | null;
+  email: string | null;
+  role: string;
+  areas: string[];
+  modules_started: number;
+  modules_completed: number;
+  lessons_completed: number;
+  quizzes_passed: number;
+  avg_completion: number;
+  events_30d: number;
+  has_diagnostic: boolean;
+  last_activity_at: string | null;
+};
+
+const TOTAL_MODULES = Object.values(MODULE_CATALOG).flat().length;
+
+const timeAgo = (iso: string | null): string => {
+  if (!iso) return 'Sin actividad';
+  const diffMs = Date.now() - new Date(iso).getTime();
+  const hours = Math.floor(diffMs / 3600000);
+  if (hours < 1) return 'Activo ahora';
+  if (hours < 24) return `Hace ${hours}h`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return 'Ayer';
+  if (days < 30) return `Hace ${days} días`;
+  return `Hace ${Math.floor(days / 30)} meses`;
+};
+
+const memberStatus = (lastActivity: string | null): { label: string; className: string } => {
+  if (!lastActivity) return { label: 'Sin empezar', className: 'bg-gray-700 text-gray-300' };
+  const days = (Date.now() - new Date(lastActivity).getTime()) / 86400000;
+  if (days <= 7) return { label: 'Activo', className: 'bg-emerald-500/20 text-emerald-300' };
+  if (days <= 30) return { label: 'Inactivo', className: 'bg-amber-500/20 text-amber-300' };
+  return { label: 'Ausente', className: 'bg-red-500/20 text-red-300' };
+};
+
 const TeamPage: React.FC = () => {
   const { user } = useAuth();
   const companyId = user?.user_metadata?.defaultCompanyId || user?.user_metadata?.default_company_id;
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [metrics, setMetrics] = useState<TeamMetrics | null>(null);
+  const [memberProgress, setMemberProgress] = useState<MemberProgress[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'admin' | 'member'>('member');
   const [inviteLink, setInviteLink] = useState<string | null>(null);
@@ -55,12 +95,14 @@ const TeamPage: React.FC = () => {
       setError('No pudimos cargar el equipo. Verifica que la migración de invitaciones esté aplicada.');
     } else {
       setMembers((data || []) as TeamMember[]);
-      const [{ data: invitationData }, { data: metricData }] = await Promise.all([
+      const [{ data: invitationData }, { data: metricData }, { data: progressData }] = await Promise.all([
         supabase.rpc('list_company_invitations', { p_company_id: companyId }),
-        supabase.rpc('get_company_team_metrics', { p_company_id: companyId })
+        supabase.rpc('get_company_team_metrics', { p_company_id: companyId }),
+        supabase.rpc('get_company_member_progress', { p_company_id: companyId })
       ]);
       setInvitations((invitationData || []) as Invitation[]);
       setMetrics((metricData?.[0] || null) as TeamMetrics | null);
+      setMemberProgress((progressData || []) as MemberProgress[]);
     }
     setLoading(false);
   };
@@ -187,6 +229,61 @@ const TeamPage: React.FC = () => {
               </div>
             ))}
           </div>
+        )}
+
+        {canInvite && memberProgress.length > 0 && (
+          <section className="mt-6 rounded-xl border border-gray-700 bg-dark-secondary p-5">
+            <h2 className="text-xl font-semibold">Capacitación del equipo</h2>
+            <p className="mt-1 text-sm text-gray-400">Progreso real de cada persona: módulos completados, lecciones, quizzes y última actividad.</p>
+            <ul className="mt-4 grid gap-3 md:grid-cols-2">
+              {memberProgress.map(member => {
+                const status = memberStatus(member.last_activity_at);
+                const pct = Math.min(100, Math.round((member.modules_completed / TOTAL_MODULES) * 100));
+                return (
+                  <li key={member.user_id} className="rounded-lg border border-gray-700 bg-dark-bg p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">{member.display_name || 'Sin nombre'}</p>
+                        <p className="text-xs text-gray-400 truncate">{member.email}</p>
+                      </div>
+                      <span className={`flex-shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold ${status.className}`}>{status.label}</span>
+                    </div>
+
+                    {member.areas.length > 0 && (
+                      <div className="mt-2 flex flex-wrap gap-1">
+                        {member.areas.map(areaId => {
+                          const area = BUSINESS_AREAS.find(a => a.id === areaId);
+                          return area ? (
+                            <span key={areaId} className="rounded-full px-2 py-0.5 text-[10px] font-medium" style={{ backgroundColor: `${area.color}22`, color: area.color }}>
+                              {area.icon} {area.name}
+                            </span>
+                          ) : null;
+                        })}
+                      </div>
+                    )}
+
+                    <div className="mt-3">
+                      <div className="flex items-center justify-between text-xs text-gray-400">
+                        <span>{member.modules_completed}/{TOTAL_MODULES} módulos</span>
+                        <span>{pct}%</span>
+                      </div>
+                      <div className="mt-1 h-1.5 w-full rounded-full bg-gray-700">
+                        <div className="h-1.5 rounded-full bg-electric-blue transition-all" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-gray-400">
+                      <span>{member.lessons_completed} lecciones</span>
+                      <span>{member.quizzes_passed} quizzes ✓</span>
+                      <span>{member.events_30d} eventos (30d)</span>
+                      {!member.has_diagnostic && <span className="text-amber-300">Sin diagnóstico</span>}
+                      <span className="ml-auto">{timeAgo(member.last_activity_at)}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
         )}
 
         {canInvite && (
