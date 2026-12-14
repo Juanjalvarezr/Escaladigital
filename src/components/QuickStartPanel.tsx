@@ -91,7 +91,7 @@ const QuickStartPanel: React.FC<QuickStartPanelProps> = ({ onDone }) => {
   };
 
   return (
-    <div className="mt-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-white/5 p-5 text-left backdrop-blur-lg sm:p-6">
+    <div id="quick-start" className="mt-8 w-full max-w-2xl rounded-2xl border border-white/15 bg-white/5 p-4 text-left backdrop-blur-lg sm:p-6 scroll-mt-6">
       <div className="flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] font-bold uppercase tracking-widest text-cyan-300">Ruta rápida</p>
