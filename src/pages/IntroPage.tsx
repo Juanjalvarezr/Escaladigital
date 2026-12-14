@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { readUserDiagnostic } from '../utils/userScopedStorage';
 import { DiagnosticResult } from '../services/gemini';
-import QuickStartPanel from '../components/QuickStartPanel';
+import AnimatedLinesBackground from '../components/ui/AnimatedLinesBackground';
 
 const IntroPage: React.FC = () => {
   const navigate = useNavigate();
@@ -40,6 +40,7 @@ const IntroPage: React.FC = () => {
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-start sm:items-center justify-center p-4 py-10 overflow-y-auto">
       {/* Background animado */}
       <div className="absolute inset-0 pointer-events-none">
+        <AnimatedLinesBackground />
         <div className="absolute top-0 -left-4 w-72 h-72 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
         <div className="absolute top-0 -right-4 w-72 h-72 bg-violet-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse animation-delay-2000"></div>
         <div className="absolute -bottom-8 left-20 w-72 h-72 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse animation-delay-4000"></div>
@@ -139,55 +140,30 @@ const IntroPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Elige tu camino: una decisión clara, no dos CTAs confusos */}
+          {/* CTA único y claro */}
           <div className={`transition-all duration-1000 delay-700 ${showContent ? 'translate-y-0 opacity-100' : 'translate-y-10 opacity-0'}`}>
-            <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-gray-500 mb-3">
-              Elige cómo empezar
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 max-w-2xl mx-auto">
-              {/* Camino recomendado: diagnóstico IA */}
-              <motion.button
-                type="button"
-                id="intro-start-btn"
-                onClick={handleStart}
-                whileHover={{ y: -4, scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="group relative overflow-hidden rounded-2xl border border-violet-400/40 bg-gradient-to-br from-violet-600/90 to-purple-700/90 p-5 sm:p-6 text-left shadow-2xl shadow-violet-900/40 hover:shadow-violet-500/30 transition-shadow"
-              >
-                <div className="absolute -right-6 -top-6 w-24 h-24 bg-white/10 rounded-full blur-2xl pointer-events-none" />
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl">🤖</span>
-                  <span className="text-[10px] font-black uppercase tracking-wider bg-white/20 text-white px-2 py-0.5 rounded-full">Recomendado</span>
-                </div>
-                <div className="text-white font-black text-base sm:text-lg">Diagnóstico IA</div>
-                <p className="text-violet-100/80 text-xs sm:text-sm mt-1 leading-relaxed">
-                  Preguntas guiadas sobre tu negocio → ruta precisa y personalizada
-                </p>
-                <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-white group-hover:gap-2.5 transition-all">
-                  Comenzar <span>→</span>
-                </div>
-              </motion.button>
-
-              {/* Camino rápido: sin IA */}
-              <motion.button
-                type="button"
-                onClick={() => document.getElementById('quick-start')?.scrollIntoView({ behavior: 'smooth', block: 'center' })}
-                whileHover={{ y: -4, scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                className="group rounded-2xl border border-cyan-400/30 bg-white/5 backdrop-blur-lg p-5 sm:p-6 text-left hover:bg-white/10 hover:border-cyan-300/50 transition-colors"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <span className="text-2xl">⚡</span>
-                  <span className="text-[10px] font-black uppercase tracking-wider text-cyan-300">Sin formulario</span>
-                </div>
-                <div className="text-white font-black text-base sm:text-lg">Ruta rápida</div>
-                <p className="text-gray-300 text-xs sm:text-sm mt-1 leading-relaxed">
-                  3 toques: tu sector + tu reto → ruta inmediata, sin preguntas largas
-                </p>
-                <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-cyan-300 group-hover:gap-2.5 transition-all">
-                  Elegir aquí <span>↓</span>
-                </div>
-              </motion.button>
+            <div className="flex justify-center">
+            <motion.button
+              type="button"
+              id="intro-start-btn"
+              onClick={handleStart}
+              whileHover={{ y: -4, scale: 1.02 }}
+              whileTap={{ scale: 0.98 }}
+              className="group relative w-full max-w-md overflow-hidden rounded-2xl border border-violet-400/40 bg-gradient-to-br from-violet-600/90 to-purple-700/90 p-5 sm:p-6 text-left shadow-2xl shadow-violet-900/40 hover:shadow-violet-500/30 transition-shadow"
+            >
+              <div className="absolute -right-6 -top-6 w-24 h-24 bg-white/10 rounded-full blur-2xl pointer-events-none" />
+              <div className="flex items-center justify-between mb-2">
+                <span className="text-2xl">🤖</span>
+                <span className="text-[10px] font-black uppercase tracking-wider bg-white/20 text-white px-2 py-0.5 rounded-full">Recomendado</span>
+              </div>
+              <div className="text-white font-black text-base sm:text-lg">Diagnóstico IA</div>
+              <p className="text-violet-100/80 text-xs sm:text-sm mt-1 leading-relaxed">
+                2 minutos de preguntas sobre tu negocio → ruta precisa y personalizada
+              </p>
+              <div className="mt-3 inline-flex items-center gap-1.5 text-xs font-bold text-white group-hover:gap-2.5 transition-all">
+                Comenzar <span>→</span>
+              </div>
+            </motion.button>
             </div>
 
             <p className="text-gray-500 text-[11px] sm:text-xs mt-4">
@@ -212,8 +188,6 @@ const IntroPage: React.FC = () => {
               ¿Ya tienes cuenta? Inicia sesión aquí
             </button>
           </div>
-
-          <QuickStartPanel />
         </div>
       </div>
     </div>
