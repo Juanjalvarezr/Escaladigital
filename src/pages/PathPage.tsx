@@ -44,7 +44,7 @@ const usePathProgress = (userId: string | undefined, isGuest: boolean) => {
       try {
         const { data } = await supabase
           .from('user_progress')
-          .select('module_id, completion_percentage, lessons_completed')
+          .select('module_id, completion_percentage, lessons_completed, quiz_score')
           .eq('user_id', userId)
           .limit(500);
         if (cancelled || !data) return;
@@ -63,7 +63,7 @@ const usePathProgress = (userId: string | undefined, isGuest: boolean) => {
           }
           const done =
             (Array.isArray(row.lessons_completed) ? row.lessons_completed.length : 0) +
-            ((Number(row.completion_percentage) || 0) >= 60 ? 1 : 0);
+            ((Number(row.quiz_score) || 0) >= 70 ? 1 : 0);
           mods[moduleId] = { done, total: LESSONS_PER_MODULE + QUIZZES_PER_MODULE };
         });
 

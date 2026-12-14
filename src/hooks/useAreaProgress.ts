@@ -42,7 +42,7 @@ export const fetchAreaProgress = async (
 
   const { data: realProgressData, error } = await supabase
     .from('user_progress')
-    .select('module_id, completion_percentage, lessons_completed, status')
+    .select('module_id, completion_percentage, lessons_completed, status, quiz_score')
     .eq('user_id', userId)
     .limit(500);
 
@@ -59,7 +59,8 @@ export const fetchAreaProgress = async (
       progressRecord && Array.isArray(progressRecord.lessons_completed)
         ? progressRecord.lessons_completed.length
         : 0;
-    let completedQuiz = progressRecord && (Number(progressRecord.completion_percentage) || 0) >= 60 ? 1 : 0;
+    // Quiz aprobado = quiz_score >= 70 (el % del módulo mide solo lecciones)
+    let completedQuiz = (Number((progressRecord as any)?.quiz_score) || 0) >= 70 ? 1 : 0;
 
     try {
       const stored = window.localStorage.getItem(`escala:progress:${userId}:${module.id}`);
@@ -67,7 +68,16 @@ export const fetchAreaProgress = async (
         const parsed = JSON.parse(stored);
         const localCount = Array.isArray(parsed.lessons_completed) ? parsed.lessons_completed.length : 0;
         if (localCount > completedLessonsCount) completedLessonsCount = localCount;
-        if (Number(parsed.completion_percentage) >= 60) completedQuiz = 1;
+      }
+      // Espejo local del quiz (offline / aún no sincronizado)
+      if (completedQuiz === 0) {
+        const quizMirror = window.localStorage.getItem(`escala:quiz:${userId}:${module.id}`);
+        if (quizMirror) {
+          const parsedQuiz = JSON.parse(quizMirror);
+          const quizPassed = parsedQuiz?.passed === true ||
+            (parsedQuiz?.passed === undefined && (Number(parsedQuiz?.score) || 0) >= 70);
+          if (quizPassed) completedQuiz = 1;
+        }
       }
     } catch {
       // ignore storage errors

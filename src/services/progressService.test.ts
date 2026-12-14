@@ -71,16 +71,25 @@ describe('computeProgressFromRows', () => {
       { module_id: 'finance-lab', completion_percentage: 100, lessons_completed: ['taller', 'simulador'] }
     ], {});
     expect(p.sales.completedLessons).toBe(3);
-    expect(p.sales.completedQuizzes).toBe(0); // 40% < 60%
+    expect(p.sales.completedQuizzes).toBe(0);
     expect(p.finance.completedLessons).toBe(2); // items del lab cuentan como lecciones
     expect(p.finance.completedQuizzes).toBe(0); // las filas -lab no cuentan quizzes
   });
 
-  it('marca quiz cuando completion_percentage >= 60', () => {
+  it('marca quiz cuando quiz_score >= 70 (no por completion_percentage)', () => {
     const p = computeProgressFromRows('user-1', [
-      { module_id: 'marketing-1', completion_percentage: 60, lessons_completed: [] }
+      { module_id: 'marketing-1', completion_percentage: 60, quiz_score: 80, lessons_completed: [] }
     ], {});
     expect(p.marketing.completedQuizzes).toBe(1);
+  });
+
+  it('NO marca quiz aunque completion_percentage sea 100 sin quiz_score', () => {
+    // Regresión: antes un quiz aprobado inflaba el % del módulo y se contaba
+    // como quiz por la heurística >=60. Ahora el quiz se mide solo con quiz_score.
+    const p = computeProgressFromRows('user-1', [
+      { module_id: 'marketing-1', completion_percentage: 100, quiz_score: 40, lessons_completed: ['l1', 'l2', 'l3', 'l4', 'l5'] }
+    ], {});
+    expect(p.marketing.completedQuizzes).toBe(0);
   });
 
   it('combina progreso remoto con items locales no sincronizados', () => {
@@ -110,6 +119,16 @@ describe('computeProgressFromRows', () => {
       { module_id: modId, completion_percentage: 20, lessons_completed: ['a'] }
     ], {});
     expect(p.sales.completedLessons).toBe(4); // gana el local (4 > 1)
-    expect(p.sales.completedQuizzes).toBe(1); // 80% >= 60 del local
+    expect(p.sales.completedQuizzes).toBe(0); // el % local mide lecciones, no quiz
+  });
+
+  it('cuenta el quiz desde el espejo local escala:quiz cuando no hay remoto', () => {
+    const modId = MODULE_CATALOG.sales?.[0]?.id;
+    window.localStorage.setItem(
+      `escala:quiz:user-9:${modId}`,
+      JSON.stringify({ score: 85, passed: true, at: '2026-01-01' })
+    );
+    const p = computeProgressFromRows('user-9', [], {});
+    expect(p.sales.completedQuizzes).toBe(1);
   });
 });

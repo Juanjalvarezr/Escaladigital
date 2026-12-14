@@ -61,6 +61,7 @@ export const computeProgressFromRows = (
     module_id?: string | null;
     completion_percentage?: number | null;
     lessons_completed?: unknown;
+    quiz_score?: number | null;
   }> | null,
   labCompletions: Record<string, string>
 ): ProgressData => {
@@ -72,40 +73,60 @@ export const computeProgressFromRows = (
   });
 
   const labDoneRemote: Record<string, number> = {};
+  const remoteByModule: Record<string, { lessons: number; quiz: boolean }> = {};
   progressRows?.forEach((p) => {
     const moduleKey = String(p.module_id || '');
     const areaId = moduleKey.split('-')[0];
-    if (realProgress[areaId]) {
-      const items = Array.isArray(p.lessons_completed) ? p.lessons_completed.length : 0;
-      if (isLabModuleId(moduleKey)) {
-        labDoneRemote[areaId] = items;
-      } else {
-        completedByArea[areaId].quizzes += (Number(p.completion_percentage) || 0) >= 60 ? 1 : 0;
-      }
-      completedByArea[areaId].lessons += items;
+    if (!realProgress[areaId]) return;
+    const items = Array.isArray(p.lessons_completed) ? p.lessons_completed.length : 0;
+    if (isLabModuleId(moduleKey)) {
+      labDoneRemote[areaId] = items;
+      return;
     }
+    // El quiz se mide con quiz_score (>=70 = aprobado), NO con completion_percentage
+    // (ese % mide solo lecciones completadas).
+    remoteByModule[moduleKey] = {
+      lessons: items,
+      quiz: (Number(p.quiz_score) || 0) >= 70
+    };
   });
 
-  // Respaldo local por módulo
+  // Merge por módulo: remoto + respaldo local (escala:progress / escala:quiz)
   BUSINESS_AREAS.forEach((area) => {
     const moduleList = MODULE_CATALOG[area.id] || [];
     moduleList.forEach((mod) => {
+      const remote = remoteByModule[mod.id] || { lessons: 0, quiz: false };
+      let lessons = remote.lessons;
+      let quiz = remote.quiz;
+
       try {
         const stored = window.localStorage.getItem(`escala:progress:${userId}:${mod.id}`);
         if (stored) {
           const parsed = JSON.parse(stored);
           const localCount = Array.isArray(parsed.lessons_completed) ? parsed.lessons_completed.length : 0;
-          if (localCount > completedByArea[area.id].lessons) {
-            completedByArea[area.id].lessons = localCount;
-          }
-          if (Number(parsed.completion_percentage) >= 60 && completedByArea[area.id].quizzes === 0) {
-            completedByArea[area.id].quizzes = 1;
+          if (localCount > lessons) lessons = localCount;
+        }
+        if (!quiz) {
+          const quizMirror = window.localStorage.getItem(`escala:quiz:${userId}:${mod.id}`);
+          if (quizMirror) {
+            const parsedQuiz = JSON.parse(quizMirror);
+            const quizPassed = parsedQuiz?.passed === true ||
+              (parsedQuiz?.passed === undefined && (Number(parsedQuiz?.score) || 0) >= 70);
+            if (quizPassed) quiz = true;
           }
         }
       } catch {
         // ignore storage errors
       }
+
+      completedByArea[area.id].lessons += lessons;
+      completedByArea[area.id].quizzes += quiz ? 1 : 0;
     });
+  });
+
+  // Items de laboratorio remotos cuentan como lecciones del área
+  Object.entries(labDoneRemote).forEach(([areaId, count]) => {
+    if (completedByArea[areaId]) completedByArea[areaId].lessons += count;
   });
 
   // Combinar items de laboratorio remoto + local
@@ -156,7 +177,7 @@ export const fetchDashboardData = async (
       .maybeSingle(),
     supabase
       .from('user_progress')
-      .select('module_id, completion_percentage, lessons_completed, status')
+      .select('module_id, completion_percentage, lessons_completed, status, quiz_score')
       .eq('user_id', userId)
       .limit(500)
   ]);

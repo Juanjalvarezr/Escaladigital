@@ -190,28 +190,40 @@ export const SupabaseQuizView: React.FC<SupabaseQuizViewProps> = ({ moduleId, on
         setSubmitError('Resultado calculado, pero no se pudo sincronizar. Reintenta cuando vuelva la conexión.');
       }
 
-      // Update module progress
+      // Espejo local del resultado (respaldo offline / merge posterior)
+      try {
+        window.localStorage.setItem(`escala:quiz:${user.id}:${moduleId}`, JSON.stringify({
+          score, passed, at: new Date().toISOString()
+        }));
+      } catch {
+        // localStorage no disponible
+      }
+
+      // Registrar el puntaje del quiz SIN tocar completion_percentage ni status:
+      // el % del módulo mide lecciones; el quiz se mide con quiz_score (>=70 = aprobado).
       const { data: progressData, error: progressError } = await supabase
         .from('user_progress')
-        .select('*')
+        .select('lessons_completed, completion_percentage, status')
         .eq('user_id', user.id)
         .eq('module_id', moduleId)
-        .single();
+        .maybeSingle();
 
-      if (progressError && progressError.code !== 'PGRST116') {
+      if (progressError) {
         console.error('Error fetching progress:', progressError);
         setSubmitError('Resultado calculado, pero el progreso no se pudo sincronizar.');
-      } else if (progressData) {
+      } else {
         const { error: updateError } = await supabase
           .from('user_progress')
-          .update({
+          .upsert({
+            user_id: user.id,
+            module_id: moduleId,
             quiz_score: score,
-            status: passed ? 'completed' : progressData.status,
-            completion_percentage: passed ? 100 : progressData.completion_percentage,
+            status: progressData?.status ?? 'in_progress',
+            completion_percentage: progressData?.completion_percentage ?? 0,
+            lessons_completed: Array.isArray(progressData?.lessons_completed) ? progressData?.lessons_completed ?? [] : [],
+            last_accessed: new Date().toISOString(),
             updated_at: new Date().toISOString()
-          })
-          .eq('user_id', user.id)
-          .eq('module_id', moduleId);
+          }, { onConflict: 'user_id,module_id' });
 
         if (updateError) {
           console.error('Error updating progress:', updateError);

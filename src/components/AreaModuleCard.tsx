@@ -54,7 +54,9 @@ const AreaModuleCard: React.FC<AreaModuleCardProps> = ({ phase, description, pri
     if (!user) return;
     try {
       const { supabase } = await import('../supabase');
-      const moduleId = phase;
+      // Las "fases" del roadmap no son módulos del catálogo: namespacemos el id
+      // para que no contamine user_progress ni las métricas de aprendizaje.
+      const moduleId = `roadmap:${String(phase).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)}`;
       const now = new Date().toISOString();
       await supabase.from('user_progress').upsert([
         {
