@@ -4,6 +4,7 @@ import { supabase } from '../supabase';
 import { BUSINESS_AREAS } from '../types';
 import { readUserProfile, writeUserProfile } from '../utils/userScopedStorage';
 import { useNavigate, useLocation } from 'react-router-dom';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 interface UserProfile {
   id: string;
@@ -322,6 +323,7 @@ const ProfilePage: React.FC = () => {
     <div className="min-h-screen bg-dark-bg text-white">
       <div className="max-w-4xl mx-auto p-6 pb-20">
         {/* Header */}
+        <Breadcrumbs items={[{ label: 'Perfil' }]} className="mb-3" />
         <div className="bg-dark-secondary rounded-xl border border-gray-800 p-6 mb-6">
           <div className="flex items-center justify-between">
             <h1 className="text-2xl font-bold text-white">Mi Perfil</h1>

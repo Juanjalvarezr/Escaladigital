@@ -15,6 +15,7 @@ import FormatBadge from '../components/ui/FormatBadge';
 import AreaIllustration from '../components/ui/AreaIllustration';
 import AIMasterclassModal from '../components/learning/AIMasterclassModal';
 import { PageLoader } from '../components/ui/Skeletons';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 /** Carga el progreso real (módulos + laboratorio) para calcular la ruta. */
 const usePathProgress = (userId: string | undefined, isGuest: boolean) => {
@@ -149,6 +150,7 @@ const PathPage: React.FC = () => {
       {/* Header */}
       <header className="bg-dark-secondary/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-30">
         <div className="max-w-3xl mx-auto px-4 py-4">
+          <Breadcrumbs items={[{ label: 'Mi Ruta', path: '/mi-ruta' }, { label: 'Plan detallado' }]} className="mb-1" />
           <div className="flex items-center justify-between gap-3">
             <div>
               <h1 className="text-xl font-black text-transparent bg-clip-text bg-gradient-to-r from-electric-blue to-violet">

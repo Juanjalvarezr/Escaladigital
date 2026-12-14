@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import QuickWorkshop from '../components/interactive/QuickWorkshop';
 import QuickStartPanel from '../components/QuickStartPanel';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 const readProfile = () => readUserProfile<{
   nombre?: string;
@@ -248,6 +249,7 @@ const GuestJourneyPage: React.FC = () => {
       <header className="border-b border-gray-800/80 bg-dark-secondary/60 backdrop-blur-xl sticky top-0 z-30">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-4">
           <div>
+            <Breadcrumbs items={[{ label: 'Mi Ruta' }]} className="mb-1" />
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-electric-blue">
               <Sparkles className="w-3.5 h-3.5" />
               Plan de Crecimiento Generado por IA

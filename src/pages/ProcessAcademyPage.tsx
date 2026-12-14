@@ -1,5 +1,4 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { BUSINESS_AREAS } from '../types';
 import { DiagnosticResult } from '../services/gemini';
@@ -20,10 +19,10 @@ import { BusinessProcess, PlanningHorizon, ProcessAcademyPlan } from '../types/p
 import { isSupabaseConfigured } from '../supabase';
 import { getCompanyIdForUser, recordLearningEvent } from '../services/learningEvents';
 import { readUserDiagnostic } from '../utils/userScopedStorage';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 const ProcessAcademyPage: React.FC = () => {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const [plan, setPlan] = useState<ProcessAcademyPlan | null>(null);
   const [selectedArea, setSelectedArea] = useState('all');
   const [horizon, setHorizon] = useState<PlanningHorizon>(30);
@@ -130,7 +129,7 @@ const ProcessAcademyPage: React.FC = () => {
       <header className="sticky top-0 z-20 bg-dark-secondary/95 backdrop-blur border-b border-gray-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-5 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <button onClick={() => navigate('/dashboard')} className="text-sm text-gray-400 hover:text-white mb-2">← Volver a la Torre de Control</button>
+            <Breadcrumbs items={[{ label: 'Academia de Procesos' }]} className="mb-2" />
             <h1 className="text-2xl sm:text-3xl font-black">Academia de Procesos</h1>
             <p className="text-sm text-gray-400 mt-1">Convierte el diagnóstico en un sistema ejecutable de 30/60/90 días.</p>
           </div>

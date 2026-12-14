@@ -38,6 +38,8 @@ export interface LearningState {
   xp: number;
   streakDays: number;
   lastActiveDate: string | null;
+  /** Última visita de navegación (sin aprendizaje) — solo para resetear el reto diario. */
+  lastVisitDate: string | null;
   freezeDaysAvailable: number;
   businessLevel: {
     level: number;
@@ -201,6 +203,7 @@ export const useLearningStore = create<LearningState>()(
       xp: 0,
       streakDays: 0,
       lastActiveDate: null,
+      lastVisitDate: null,
       freezeDaysAvailable: 1,
       businessLevel: calculateLevel(0),
       flashcards: DEFAULT_FLASHCARDS,
@@ -257,6 +260,7 @@ export const useLearningStore = create<LearningState>()(
         set({
           streakDays: newStreak,
           lastActiveDate: today,
+          lastVisitDate: today,
           dailyChallengeCompleted: false
         });
         
@@ -265,31 +269,10 @@ export const useLearningStore = create<LearningState>()(
 
       markDailyVisit: () => {
         const today = new Date().toISOString().split('T')[0];
-        const state = get();
-
-        if (state.lastActiveDate === today) return;
-
-        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-        let newStreak = state.streakDays;
-
-        if (state.lastActiveDate === yesterday) {
-          newStreak += 1;
-        } else if (!state.lastActiveDate) {
-          newStreak = 1;
-        } else {
-          if (state.freezeDaysAvailable > 0) {
-            newStreak += 1;
-            set({ freezeDaysAvailable: state.freezeDaysAvailable - 1 });
-          } else {
-            newStreak = 1;
-          }
-        }
-
-        set({
-          streakDays: newStreak,
-          lastActiveDate: today,
-          dailyChallengeCompleted: false
-        });
+        if (get().lastVisitDate === today) return;
+        // Solo resetea el reto diario en un nuevo día — NO toca racha ni XP:
+        // la racha cuenta únicamente días con aprendizaje real (recordActivity).
+        set({ lastVisitDate: today, dailyChallengeCompleted: false });
       },
 
       toggleActionItem: (key: string) => {

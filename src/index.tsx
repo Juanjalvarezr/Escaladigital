@@ -6,6 +6,9 @@ import App from './App';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import reportWebVitals from './reportWebVitals';
 import { registerServiceWorker } from './utils/pwa';
+import { resetUserDataStorage } from './utils/storageReset';
+
+resetUserDataStorage();
 
 if (process.env.REACT_APP_SENTRY_DSN) {
   Sentry.init({

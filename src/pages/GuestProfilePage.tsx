@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLearningStore } from '../stores/useLearningStore';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 const GuestProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -19,6 +20,7 @@ const GuestProfilePage: React.FC = () => {
   return (
     <div className="min-h-screen bg-dark-bg text-white px-4 pt-8 pb-32">
       <div className="max-w-2xl mx-auto">
+        <Breadcrumbs items={[{ label: 'Perfil' }]} className="mb-3" />
         <p className="text-xs font-bold uppercase tracking-widest text-violet mb-2">Perfil local · modo demo</p>
         <h1 className="text-3xl font-bold mb-2">Tu negocio, sin cuenta</h1>
         <p className="text-gray-400 mb-6">

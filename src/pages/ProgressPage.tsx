@@ -14,6 +14,7 @@ import { useDashboardData } from '../hooks/useDashboardData';
 import { BusinessRadarChart } from '../components/interactive/BusinessRadarChart';
 import { ExportReportModal } from '../components/ui/ExportReportModal';
 import { createEmptyProgress } from '../services/progressService';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 const ProgressPage: React.FC = () => {
   const navigate = useNavigate();
@@ -71,6 +72,7 @@ const ProgressPage: React.FC = () => {
         businessName={businessName || user?.user_metadata?.company}
         userName={user?.user_metadata?.name || user?.user_metadata?.display_name || user?.email?.split('@')[0]}
       />
+      <Breadcrumbs items={[{ label: 'Progreso' }]} className="mb-3" />
       <header className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-black mb-1">Progreso & Radar 360°</h1>

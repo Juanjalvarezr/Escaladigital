@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BUSINESS_AREAS } from '../types';
 import { motion } from 'framer-motion';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 const ModulesPage: React.FC = () => {
   const navigate = useNavigate();
@@ -9,6 +10,7 @@ const ModulesPage: React.FC = () => {
   return (
     <div className="min-h-screen bg-dark-bg text-white pb-20 pt-4 px-4">
       <header className="mb-6">
+        <Breadcrumbs items={[{ label: 'Pilares' }]} className="mb-2" />
         <h1 className="text-2xl font-bold mb-2">Módulos de Aprendizaje</h1>
         <p className="text-gray-400 text-sm">Explora los 8 pilares de escalamiento</p>
       </header>

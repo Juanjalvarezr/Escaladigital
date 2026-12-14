@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { supabase } from '../supabase';
+import Breadcrumbs from '../components/ui/Breadcrumbs';
 
 type TeamMember = {
   user_id: string;
@@ -163,6 +164,7 @@ const TeamPage: React.FC = () => {
   return (
     <main className="min-h-screen bg-dark-bg text-white p-4 md:p-8">
       <div className="mx-auto max-w-4xl">
+        <Breadcrumbs items={[{ label: 'Equipo' }]} className="mb-2" />
         <h1 className="text-3xl font-bold">Equipo y accesos</h1>
         <p className="mt-2 text-gray-300">Cada persona tiene su cuenta y progreso propio. La empresa conserva la visión general.</p>
 

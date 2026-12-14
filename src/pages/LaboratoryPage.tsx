@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, Clock, FileText, Gauge, Play } from 'lucide-react';
+import { Clock, FileText, Gauge, Play } from 'lucide-react';
 import { BUSINESS_AREAS, MODULE_CATALOG, isModuleAvailable, type AreaId } from '../types';
 import { LESSONS_PER_MODULE } from '../data/courseConfig';
 import { FORMAT_META, type ContentFormat } from '../types/contentFormat';
@@ -150,12 +150,7 @@ const LaboratoryCatalog: React.FC = () => {
     <div className="min-h-screen bg-dark-bg text-white pb-24">
       <header className="bg-dark-secondary/80 backdrop-blur-md border-b border-gray-800 sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 py-4">
-          <button
-            onClick={() => navigate(-1)}
-            className="mb-3 flex items-center text-gray-400 hover:text-electric-blue transition-colors text-xs font-bold"
-          >
-            <ArrowLeft className="w-3.5 h-3.5 mr-1" /> {t('Volver', 'Back')}
-          </button>
+          <Breadcrumbs items={[{ label: t('Laboratorio', 'Laboratory') }]} className="mb-3" />
           <h1 className="text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-cyan-300 to-electric-blue">
             🧪 {t('Laboratorio', 'Laboratory')}
           </h1>
