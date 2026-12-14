@@ -37,13 +37,33 @@ const IntroPage: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 flex items-start sm:items-center justify-center p-4 py-10 overflow-y-auto">
-      {/* Background animado */}
-      <div className="absolute inset-0 pointer-events-none">
+    <div className="relative min-h-screen bg-[#070B16] text-white flex items-start sm:items-center justify-center p-4 py-10 overflow-y-auto">
+      {/* Background: degradado fluido animado + red de líneas */}
+      <div className="absolute inset-0 pointer-events-none overflow-hidden">
         <AnimatedLinesBackground />
-        <div className="absolute top-0 -left-4 w-72 h-72 bg-purple-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse"></div>
-        <div className="absolute top-0 -right-4 w-72 h-72 bg-violet-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse animation-delay-2000"></div>
-        <div className="absolute -bottom-8 left-20 w-72 h-72 bg-blue-500 rounded-full mix-blend-multiply filter blur-xl opacity-20 animate-pulse animation-delay-4000"></div>
+        {/* Aurora: orbes grandes de color que derivan lentamente */}
+        <motion.div
+          animate={{ x: ['-10%', '15%', '-5%', '-10%'], y: ['-5%', '10%', '-10%', '-5%'], scale: [1, 1.2, 0.9, 1] }}
+          transition={{ duration: 26, repeat: Infinity, ease: 'easeInOut' }}
+          className="absolute -top-1/4 -left-1/4 w-[70vmax] h-[70vmax] rounded-full bg-violet-700/25 blur-[120px]"
+        />
+        <motion.div
+          animate={{ x: ['10%', '-15%', '5%', '10%'], y: ['5%', '-10%', '10%', '5%'], scale: [1, 0.85, 1.15, 1] }}
+          transition={{ duration: 32, repeat: Infinity, ease: 'easeInOut', delay: 3 }}
+          className="absolute -bottom-1/4 -right-1/4 w-[75vmax] h-[75vmax] rounded-full bg-cyan-600/20 blur-[130px]"
+        />
+        <motion.div
+          animate={{ x: ['0%', '20%', '-15%', '0%'], y: ['10%', '-5%', '15%', '10%'] }}
+          transition={{ duration: 24, repeat: Infinity, ease: 'easeInOut', delay: 6 }}
+          className="absolute top-1/3 left-1/2 -translate-x-1/2 w-[55vmax] h-[45vmax] rounded-full bg-indigo-600/20 blur-[110px]"
+        />
+        <motion.div
+          animate={{ x: ['-15%', '10%', '0%', '-15%'], y: ['0%', '15%', '-10%', '0%'] }}
+          transition={{ duration: 38, repeat: Infinity, ease: 'easeInOut', delay: 9 }}
+          className="absolute top-0 right-0 w-[45vmax] h-[45vmax] rounded-full bg-fuchsia-600/15 blur-[100px]"
+        />
+        {/* Viñeta para legibilidad */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_35%,rgba(4,6,12,0.75)_100%)]" />
       </div>
 
       {/* Contenido principal */}
