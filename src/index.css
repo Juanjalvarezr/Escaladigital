@@ -21,6 +21,13 @@ code {
     monospace;
 }
 
+/* Tipografía compacta en móvil: todo el sistema rem escala ~6% */
+@media (max-width: 640px) {
+  html {
+    font-size: 15px;
+  }
+}
+
 /* Safe area support for mobile devices */
 .safe-area-bottom {
   padding-bottom: env(safe-area-inset-bottom);

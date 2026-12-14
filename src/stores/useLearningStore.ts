@@ -80,6 +80,8 @@ export interface LearningState {
   // Actions
   addXp: (amount: number, reason?: string) => void;
   recordActivity: () => void;
+  /** Marca el día como activo (racha + reset del reto) SIN otorgar XP — para visitas de navegación. */
+  markDailyVisit: () => void;
   toggleActionItem: (key: string) => boolean;
   saveSimulationScore: (simulatorId: string, score: number) => void;
   reviewFlashcard: (cardId: string, isCorrect: boolean) => void;
@@ -259,6 +261,35 @@ export const useLearningStore = create<LearningState>()(
         });
         
         get().addXp(30, 'Racha diaria mantenida');
+      },
+
+      markDailyVisit: () => {
+        const today = new Date().toISOString().split('T')[0];
+        const state = get();
+
+        if (state.lastActiveDate === today) return;
+
+        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+        let newStreak = state.streakDays;
+
+        if (state.lastActiveDate === yesterday) {
+          newStreak += 1;
+        } else if (!state.lastActiveDate) {
+          newStreak = 1;
+        } else {
+          if (state.freezeDaysAvailable > 0) {
+            newStreak += 1;
+            set({ freezeDaysAvailable: state.freezeDaysAvailable - 1 });
+          } else {
+            newStreak = 1;
+          }
+        }
+
+        set({
+          streakDays: newStreak,
+          lastActiveDate: today,
+          dailyChallengeCompleted: false
+        });
       },
 
       toggleActionItem: (key: string) => {

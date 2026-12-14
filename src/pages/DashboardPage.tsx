@@ -24,7 +24,7 @@ const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const {
-    recordActivity,
+    markDailyVisit,
     learningTimeline,
     businessName,
     dailyChallengeCompleted,
@@ -47,13 +47,13 @@ const DashboardPage: React.FC = () => {
   const [showDailyChallenge, setShowDailyChallenge] = useState(false);
 
   useEffect(() => {
-    recordActivity();
+    markDailyVisit();
     if (dailyChallengeCompleted) return;
     const timer = window.setTimeout(() => {
       setShowDailyChallenge(true);
     }, 1500);
     return () => window.clearTimeout(timer);
-  }, [dailyChallengeCompleted, recordActivity]);
+  }, [dailyChallengeCompleted, markDailyVisit]);
 
   const handleAreaClick = (areaId: string) => {
     navigate(`/area/${areaId}`);
@@ -139,7 +139,7 @@ const DashboardPage: React.FC = () => {
         <section aria-labelledby="next-step-title" className="space-y-4">
           <StreakLevelWidget onOpenDailyChallenge={() => setShowDailyChallenge(true)} />
 
-          <div className="rounded-3xl border border-violet-500/30 bg-gradient-to-br from-[#13182B] via-[#1B223C] to-[#13182B] p-5 sm:p-7 flex flex-col justify-between gap-5 shadow-xl">
+          <div className="rounded-3xl border border-violet-500/30 bg-gradient-to-br from-[#13182B] via-[#1B223C] to-[#13182B] p-4 sm:p-6 flex flex-col justify-between gap-4 shadow-xl">
             <div>
               <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-violet-300 bg-violet-500/15 border border-violet-500/30 px-2.5 py-0.5 rounded-full">
                 🎯 {t('Tu siguiente paso de hoy', 'Your next step today')} · 4 min

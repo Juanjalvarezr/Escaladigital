@@ -58,7 +58,7 @@ export const MobileBottomNavigation: React.FC = () => {
       aria-label="Navegación principal móvil"
       className="fixed bottom-0 left-0 right-0 md:hidden bg-dark-secondary/95 backdrop-blur-xl border-t border-gray-800/90 z-50 safe-area-bottom shadow-[0_-8px_30px_rgba(0,0,0,0.45)]"
     >
-      <div className="flex justify-around items-center h-16 px-2">
+      <div className="flex justify-around items-center h-14 px-1">
         {NAV_ITEMS.map((item) => {
           const isActive = item.match(location.pathname);
 
@@ -72,7 +72,7 @@ export const MobileBottomNavigation: React.FC = () => {
                 navigate(item.path);
               }}
               aria-current={isActive ? 'page' : undefined}
-              className="flex flex-col items-center justify-center space-y-1 px-3 py-1.5 min-w-[68px] relative rounded-xl"
+              className="flex flex-1 min-w-0 flex-col items-center justify-center space-y-0.5 px-1 py-1 relative rounded-xl"
             >
               {isActive && (
                 <motion.div
@@ -83,16 +83,16 @@ export const MobileBottomNavigation: React.FC = () => {
               )}
 
               <motion.span
-                animate={isActive ? { scale: 1.18, y: -1 } : { scale: 1, y: 0 }}
+                animate={isActive ? { scale: 1.15, y: -1 } : { scale: 1, y: 0 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                className="text-xl"
+                className="text-lg"
                 aria-hidden="true"
               >
                 {item.icon}
               </motion.span>
 
               <span
-                className={`text-[10px] font-bold tracking-wide transition-colors ${
+                className={`text-[9px] font-bold tracking-wide transition-colors leading-none ${
                   isActive ? 'text-white' : 'text-gray-500'
                 }`}
               >
