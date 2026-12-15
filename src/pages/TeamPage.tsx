@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { supabase } from '../supabase';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
+import { useToast } from '../components/ToastNotification';
 import { BUSINESS_AREAS, MODULE_CATALOG } from '../types';
 
 type TeamMember = {
@@ -69,6 +70,7 @@ const memberStatus = (lastActivity: string | null): { label: string; className: 
 
 const TeamPage: React.FC = () => {
   const { user } = useAuth();
+  const { success: toastSuccess, error: toastError } = useToast();
   const companyId = user?.user_metadata?.defaultCompanyId || user?.user_metadata?.default_company_id;
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<Invitation[]>([]);
@@ -115,9 +117,12 @@ const TeamPage: React.FC = () => {
       : await supabase.rpc('update_company_member_role', { p_company_id: companyId, p_user_id: member.user_id, p_role: action });
     if (result.error) {
       setError(result.error.message);
+      toastError('No se pudo actualizar', result.error.message);
       return;
     }
-    setStatus(action === 'remove' ? 'Miembro retirado.' : 'Rol actualizado.');
+    const msg = action === 'remove' ? 'Miembro retirado.' : 'Rol actualizado.';
+    setStatus(msg);
+    toastSuccess(action === 'remove' ? 'Miembro retirado' : 'Rol actualizado', member.display_name || member.email || undefined);
     await loadMembers();
   };
 
@@ -125,9 +130,11 @@ const TeamPage: React.FC = () => {
     const { error: revokeError } = await supabase.rpc('revoke_company_invitation', { p_invitation_id: invitationId });
     if (revokeError) {
       setError(revokeError.message);
+      toastError('No se pudo revocar', revokeError.message);
       return;
     }
     setStatus('Invitación revocada.');
+    toastSuccess('Invitación revocada');
     await loadMembers();
   };
 
@@ -161,6 +168,7 @@ const TeamPage: React.FC = () => {
     setInviteLink(link);
     setInviteEmail(email.trim().toLowerCase());
     setStatus('Invitación creada. Comparte este enlace con la persona y dile que use el mismo correo.');
+    toastSuccess('Invitación creada', email.trim().toLowerCase());
     setEmail('');
   };
 
@@ -188,6 +196,7 @@ const TeamPage: React.FC = () => {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || 'No se pudo enviar el correo');
       setStatus(`📧 Invitación enviada a ${inviteEmail}.`);
+      toastSuccess('Invitación enviada', inviteEmail);
     } catch (err: any) {
       setError(err?.message === 'Email service not configured'
         ? 'El servicio de correo no está configurado todavía. Comparte el enlace manualmente.'
@@ -201,6 +210,7 @@ const TeamPage: React.FC = () => {
     if (!inviteLink) return;
     await navigator.clipboard.writeText(inviteLink);
     setStatus('Enlace copiado.');
+    toastSuccess('Enlace copiado');
   };
 
   return (

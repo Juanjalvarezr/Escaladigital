@@ -313,8 +313,22 @@ const ProfilePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen bg-dark-bg p-6 pb-20">
+        <div className="max-w-4xl mx-auto animate-pulse space-y-5">
+          <div className="h-8 w-40 rounded-lg bg-gray-800" />
+          <div className="rounded-2xl border border-gray-800 bg-dark-secondary p-6 flex items-center gap-4">
+            <div className="w-16 h-16 rounded-full bg-gray-800" />
+            <div className="flex-1 space-y-2">
+              <div className="h-5 w-48 rounded bg-gray-800" />
+              <div className="h-4 w-64 rounded bg-gray-800/70" />
+            </div>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {[0, 1, 2, 3].map(i => (
+              <div key={i} className="rounded-2xl border border-gray-800 bg-dark-secondary p-5 h-28" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

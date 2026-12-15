@@ -299,6 +299,31 @@ const GuestJourneyPage: React.FC = () => {
         </div>
       </header>
 
+      {/* Resumen ejecutivo del diagnóstico */}
+      <div className="mx-auto max-w-6xl px-5 pt-4">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3">
+          <div className="rounded-xl border border-gray-800 bg-dark-secondary/60 px-3 py-3 text-center">
+            <p className="text-lg sm:text-xl font-black text-white">
+              {diagnostic.organizationalAreas
+                ? Object.values(diagnostic.organizationalAreas).filter(v => v === 'defined').length
+                : diagnostic.recommendedModules?.length || 0}
+              <span className="text-gray-500 text-xs font-semibold">/{BUSINESS_AREAS.length}</span>
+            </p>
+            <p className="text-[10px] sm:text-xs text-gray-400 font-medium mt-0.5">Áreas identificadas</p>
+          </div>
+          <div className="rounded-xl border border-gray-800 bg-dark-secondary/60 px-3 py-3 text-center">
+            <p className="text-lg sm:text-xl font-black text-white">{diagnostic.scalabilityRoadmap?.length || 0}</p>
+            <p className="text-[10px] sm:text-xs text-gray-400 font-medium mt-0.5">Fases en tu plan</p>
+          </div>
+          <div className="rounded-xl border border-electric-blue/30 bg-electric-blue/5 px-3 py-3 text-center">
+            <p className="text-[11px] sm:text-xs font-bold text-electric-blue leading-tight line-clamp-2">
+              {firstPhase?.phase || 'Tu primer paso'}
+            </p>
+            <p className="text-[10px] sm:text-xs text-gray-400 font-medium mt-0.5">Siguiente paso</p>
+          </div>
+        </div>
+      </div>
+
       {showQuickStart && (
         <div className="mx-auto max-w-6xl px-5 pt-2">
           <div className="flex justify-center">

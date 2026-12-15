@@ -2,6 +2,7 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { soundEffects } from '../../utils/soundEffects';
+import { useLearningStore } from '../../stores/useLearningStore';
 
 interface NavItem {
   id: string;
@@ -52,6 +53,7 @@ const NAV_ITEMS: NavItem[] = [
 export const MobileBottomNavigation: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
+  const streakDays = useLearningStore(state => state.streakDays);
 
   return (
     <nav
@@ -85,10 +87,15 @@ export const MobileBottomNavigation: React.FC = () => {
               <motion.span
                 animate={isActive ? { scale: 1.15, y: -1 } : { scale: 1, y: 0 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                className="text-lg"
+                className="text-lg relative"
                 aria-hidden="true"
               >
                 {item.icon}
+                {item.id === 'route' && streakDays > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 flex items-center gap-px bg-gradient-to-r from-orange-500 to-red-500 text-white text-[8px] font-black px-1 py-px rounded-full shadow">
+                    🔥{streakDays}
+                  </span>
+                )}
               </motion.span>
 
               <span

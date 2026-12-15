@@ -68,8 +68,18 @@ const CertificatePage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-dark-bg">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-violet"></div>
+      <div className="min-h-screen bg-dark-bg flex items-center justify-center p-6">
+        <div className="w-full max-w-2xl animate-pulse">
+          <div className="rounded-3xl border border-gray-800 bg-dark-secondary p-10 space-y-6">
+            <div className="h-6 w-40 mx-auto rounded bg-gray-800" />
+            <div className="h-10 w-3/4 mx-auto rounded bg-gray-800" />
+            <div className="h-4 w-1/2 mx-auto rounded bg-gray-800/70" />
+            <div className="flex justify-center gap-4 pt-6">
+              <div className="h-12 w-32 rounded-xl bg-gray-800" />
+              <div className="h-12 w-32 rounded-xl bg-gray-800/70" />
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
