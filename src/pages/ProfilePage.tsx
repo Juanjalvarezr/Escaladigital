@@ -335,96 +335,92 @@ const ProfilePage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-dark-bg text-white">
-      <div className="max-w-4xl mx-auto p-6 pb-20">
-        {/* Header */}
+      <div className="max-w-3xl mx-auto p-4 sm:p-6 pb-20">
+        {/* Header compacto */}
         <Breadcrumbs items={[{ label: 'Perfil' }]} className="mb-3" />
-        <div className="bg-dark-secondary rounded-xl border border-gray-800 p-6 mb-6">
-          <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-bold text-white">Mi Perfil</h1>
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="px-4 py-2 text-gray-400 hover:text-white"
-            >
-              ← Volver
-            </button>
-          </div>
+        <div className="flex items-center justify-between mb-4">
+          <h1 className="text-xl font-bold text-white">Mi Perfil</h1>
+          <button
+            onClick={() => navigate('/dashboard')}
+            className="px-3 py-1.5 text-sm text-gray-400 hover:text-white"
+          >
+            ← Volver
+          </button>
         </div>
 
         {/* Tabs */}
-        <div className="bg-dark-secondary rounded-xl border border-gray-800 mb-6">
-          <div className="flex border-b border-gray-800">
-            <button
-              onClick={() => setActiveTab('profile')}
-              className={`px-6 py-3 font-medium ${
-                activeTab === 'profile'
-                  ? 'text-electric-blue border-b-2 border-electric-blue'
-                  : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              Perfil
-            </button>
-            <button
-              onClick={() => setActiveTab('settings')}
-              className={`px-6 py-3 font-medium ${
-                activeTab === 'settings'
-                  ? 'text-electric-blue border-b-2 border-electric-blue'
-                  : 'text-gray-500 hover:text-gray-300'
-              }`}
-            >
-              Configuración
-            </button>
-          </div>
+        <div className="flex border-b border-gray-800 mb-4">
+          <button
+            onClick={() => setActiveTab('profile')}
+            className={`px-4 py-2.5 text-sm font-semibold ${
+              activeTab === 'profile'
+                ? 'text-electric-blue border-b-2 border-electric-blue'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            Perfil
+          </button>
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`px-4 py-2.5 text-sm font-semibold ${
+              activeTab === 'settings'
+                ? 'text-electric-blue border-b-2 border-electric-blue'
+                : 'text-gray-400 hover:text-gray-300'
+            }`}
+          >
+            Configuración
+          </button>
         </div>
 
         {/* Tab Content */}
-        <div className="bg-dark-secondary rounded-xl border border-gray-800 p-6">
+        <div className="bg-dark-secondary rounded-xl border border-gray-800 p-4 sm:p-5">
           {activeTab === 'profile' && (
-            <div className="space-y-6">
-              <div className="flex items-center space-x-6">
-                <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center">
-                  <span className="text-2xl font-bold text-blue-600">
+            <div className="space-y-5">
+              <div className="flex items-center space-x-4">
+                <div className="w-14 h-14 bg-electric-blue/15 rounded-full flex items-center justify-center flex-shrink-0">
+                  <span className="text-xl font-bold text-electric-blue">
                     {profile?.full_name?.charAt(0) || 'U'}
                   </span>
                 </div>
-                <div>
-                  <h2 className="text-xl font-semibold text-gray-900">
+                <div className="min-w-0">
+                  <h2 className="text-lg font-semibold text-white truncate">
                     {profile?.full_name || 'Usuario'}
                   </h2>
-                  <p className="text-gray-500">{profile?.email}</p>
+                  <p className="text-sm text-gray-400 truncate">{profile?.email}</p>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
                     Nombre Completo
                   </label>
                   <input
                     type="text"
                     value={profile?.full_name || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, full_name: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
                     Empresa
                   </label>
                   <input
                     type="text"
                     value={profile?.company || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, company: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
                     Industria
                   </label>
                   <select
                     value={profile?.industry || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, industry: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   >
                     <option value="">Seleccionar...</option>
                     <option value="retail">Retail</option>
@@ -438,24 +434,24 @@ const ProfilePage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
                     Rol
                   </label>
                   <input
                     type="text"
                     value={profile?.role || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, role: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   />
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
                     Tipo de negocio
                   </label>
                   <select
                     value={profile?.business_type || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, business_type: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   >
                     <option value="">Seleccionar...</option>
                     <option value="Producto físico">Vendo productos físicos</option>
@@ -467,13 +463,13 @@ const ProfilePage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className="block text-sm font-medium text-gray-300 mb-2">
                     Etapa del negocio
                   </label>
                   <select
                     value={profile?.business_stage || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, business_stage: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   >
                     <option value="">Seleccionar...</option>
                     <option value="Idea">Tengo una idea</option>
@@ -485,21 +481,21 @@ const ProfilePage: React.FC = () => {
               </div>
               
               <div className="mt-6">
-                <label className="block text-sm font-medium text-gray-700 mb-2">Empleados</label>
+                <label className="block text-sm font-medium text-gray-300 mb-2">Empleados</label>
                 <input
                   type="text"
                   value={String(profile?.employees_count || '')}
                   onChange={(e) => setProfile(prev => prev ? {...prev, employees_count: e.target.value} : null)}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                 />
 
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Áreas de interés</label>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">Áreas de interés</label>
                   <div className="grid grid-cols-2 gap-2">
                     {BUSINESS_AREAS.map(a => {
                       const checked = profile?.learning_areas?.includes(a.id) ?? false;
                       return (
-                        <label key={a.id} className="inline-flex items-center p-2 border rounded cursor-pointer">
+                        <label key={a.id} className="inline-flex items-center p-2 border border-gray-700 rounded-lg cursor-pointer hover:border-gray-600">
                           <input
                             type="checkbox"
                             checked={checked}
@@ -517,7 +513,7 @@ const ProfilePage: React.FC = () => {
                           />
                           <div>
                             <div className="font-medium">{a.name}</div>
-                            <div className="text-xs text-gray-500">{a.description}</div>
+                            <div className="text-xs text-gray-400">{a.description}</div>
                           </div>
                         </label>
                       );
@@ -526,31 +522,31 @@ const ProfilePage: React.FC = () => {
                 </div>
 
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Descripción breve</label>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">Descripción breve</label>
                   <textarea
                     value={profile?.business_description || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, business_description: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                     rows={3}
                   />
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Nicho</label>
+                    <label className="block text-sm font-medium text-gray-300 mb-2">Nicho</label>
                     <input
                       value={profile?.niche || ''}
                       onChange={(e) => setProfile(prev => prev ? {...prev, niche: e.target.value} : null)}
                       placeholder="Ej: repostería saludable"
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">Tiempo disponible por semana</label>
+                    <label className="block text-sm font-medium text-gray-300 mb-2">Tiempo disponible por semana</label>
                     <select
                       value={profile?.time_available || ''}
                       onChange={(e) => setProfile(prev => prev ? {...prev, time_available: e.target.value} : null)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                     >
                       <option value="">Seleccionar...</option>
                       <option value="Menos de 2 horas">Menos de 2 horas</option>
@@ -561,33 +557,33 @@ const ProfilePage: React.FC = () => {
                   </div>
                 </div>
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Oferta</label>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">Oferta</label>
                   <textarea
                     value={profile?.offer || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, offer: e.target.value} : null)}
                     placeholder="¿Qué vendes o qué servicio prestas?"
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   />
                 </div>
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">Cliente ideal</label>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">Cliente ideal</label>
                   <textarea
                     value={profile?.ideal_client || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, ideal_client: e.target.value} : null)}
                     placeholder="¿Quién necesita más tu oferta?"
                     rows={3}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   />
                 </div>
 
                 <div className="mt-4">
-                  <label className="block text-sm font-medium text-gray-700 mb-2">¿Qué buscas lograr?</label>
+                  <label className="block text-sm font-medium text-gray-300 mb-2">¿Qué buscas lograr?</label>
                   <input
                     type="text"
                     value={profile?.goals || ''}
                     onChange={(e) => setProfile(prev => prev ? {...prev, goals: e.target.value} : null)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   />
                 </div>
               </div>
@@ -596,7 +592,7 @@ const ProfilePage: React.FC = () => {
                 <button
                   onClick={saveProfile}
                   disabled={saving}
-                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                  className="px-6 py-2 bg-electric-blue text-white rounded-lg hover:bg-electric-blue/90 disabled:opacity-50"
                 >
                   {saving ? 'Guardando...' : 'Guardar Perfil'}
                 </button>
@@ -605,12 +601,12 @@ const ProfilePage: React.FC = () => {
           )}
 
           {activeTab === 'settings' && (
-            <div className="space-y-6">
+            <div className="space-y-5">
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-medium text-gray-900">Notificaciones</h3>
-                    <p className="text-sm text-gray-500">Recibir notificaciones sobre tu progreso</p>
+                    <h3 className="font-medium text-white">Notificaciones</h3>
+                    <p className="text-sm text-gray-400">Recibir notificaciones sobre tu progreso</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -619,14 +615,14 @@ const ProfilePage: React.FC = () => {
                       onChange={(e) => setSettings(prev => ({...prev, notifications_enabled: e.target.checked}))}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-electric-blue/50 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-electric-blue"></div>
                   </label>
                 </div>
 
                 <div className="flex items-center justify-between">
                   <div>
-                    <h3 className="font-medium text-gray-900">Notificaciones por Email</h3>
-                    <p className="text-sm text-gray-500">Recibir actualizaciones por correo electrónico</p>
+                    <h3 className="font-medium text-white">Notificaciones por Email</h3>
+                    <p className="text-sm text-gray-400">Recibir actualizaciones por correo electrónico</p>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
                     <input
@@ -635,17 +631,17 @@ const ProfilePage: React.FC = () => {
                       onChange={(e) => setSettings(prev => ({...prev, email_notifications: e.target.checked}))}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-blue-600"></div>
+                    <div className="w-11 h-6 bg-gray-700 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-electric-blue/50 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-electric-blue"></div>
                   </label>
                 </div>
 
                 <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Meta Diaria de Aprendizaje</h3>
-                  <p className="text-sm text-gray-500 mb-3">Minutos que deseas estudiar cada día</p>
+                  <h3 className="font-medium text-white mb-2">Meta Diaria de Aprendizaje</h3>
+                  <p className="text-sm text-gray-400 mb-3">Minutos que deseas estudiar cada día</p>
                   <select
                     value={settings.daily_goal_minutes}
                     onChange={(e) => setSettings(prev => ({...prev, daily_goal_minutes: parseInt(e.target.value)}))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   >
                     <option value="15">15 minutos</option>
                     <option value="30">30 minutos</option>
@@ -657,11 +653,11 @@ const ProfilePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Idioma</h3>
+                  <h3 className="font-medium text-white mb-2">Idioma</h3>
                   <select
                     value={settings.language}
                     onChange={(e) => setSettings(prev => ({...prev, language: e.target.value}))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   >
                     <option value="es">Español</option>
                     <option value="en">English</option>
@@ -669,11 +665,11 @@ const ProfilePage: React.FC = () => {
                 </div>
 
                 <div>
-                  <h3 className="font-medium text-gray-900 mb-2">Tema</h3>
+                  <h3 className="font-medium text-white mb-2">Tema</h3>
                   <select
                     value={settings.theme}
                     onChange={(e) => setSettings(prev => ({...prev, theme: e.target.value}))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    className="w-full px-3 py-2 bg-dark-bg border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-electric-blue"
                   >
                     <option value="light">Claro</option>
                     <option value="dark">Oscuro</option>
@@ -682,21 +678,21 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="rounded-xl border border-gray-200 bg-white p-4">
-                <h3 className="font-medium text-gray-900">Soporte y contacto</h3>
-                <p className="text-sm text-gray-500 mt-1">
+              <div className="rounded-xl border border-gray-700 bg-dark-bg p-4">
+                <h3 className="font-medium text-white">Soporte y contacto</h3>
+                <p className="text-sm text-gray-400 mt-1">
                   ¿Problemas, dudas o sugerencias? Escríbenos y te respondemos en menos de 24 horas.
                 </p>
                 <a
                   href="mailto:jujoalri@hotmail.com"
-                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700"
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-electric-blue hover:text-blue-300"
                 >
                   jujoalri@hotmail.com
                 </a>
                 <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
-                  <button type="button" onClick={() => navigate('/privacidad')} className="hover:text-gray-600 underline">Privacidad</button>
-                  <button type="button" onClick={() => navigate('/terminos')} className="hover:text-gray-600 underline">Términos</button>
-                  <button type="button" onClick={() => navigate('/reembolsos')} className="hover:text-gray-600 underline">Reembolsos</button>
+                  <button type="button" onClick={() => navigate('/privacidad')} className="hover:text-gray-400 underline">Privacidad</button>
+                  <button type="button" onClick={() => navigate('/terminos')} className="hover:text-gray-400 underline">Términos</button>
+                  <button type="button" onClick={() => navigate('/reembolsos')} className="hover:text-gray-400 underline">Reembolsos</button>
                 </div>
               </div>
 
@@ -704,7 +700,7 @@ const ProfilePage: React.FC = () => {
                 <button
                   onClick={saveSettings}
                   disabled={saving}
-                  className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                  className="px-6 py-2 bg-electric-blue text-white rounded-lg hover:bg-electric-blue/90 disabled:opacity-50"
                 >
                   {saving ? 'Guardando...' : 'Guardar Configuración'}
                 </button>
@@ -713,8 +709,8 @@ const ProfilePage: React.FC = () => {
           )}
 
           {activeTab === 'progress' && (
-            <div className="space-y-6">
-              <h3 className="text-lg font-semibold text-gray-900">Mi Progreso</h3>
+            <div className="space-y-5">
+              <h3 className="text-lg font-semibold text-white">Mi Progreso</h3>
 
               {/* Acceso directo al Radar 360 (vista completa en /progress) */}
               <button
@@ -724,32 +720,32 @@ const ProfilePage: React.FC = () => {
               >
                 <div>
                   <div className="font-bold">Ver mi Radar 360°</div>
-                  <div className="text-xs text-blue-100">Racha, dominio por área y próximos pasos recomendados</div>
+                  <div className="text-xs text-electric-blue/70">Racha, dominio por área y próximos pasos recomendados</div>
                 </div>
                 <span className="text-xl">→</span>
               </button>
 
               <div className="space-y-4">
-                <h4 className="font-medium text-gray-900">Progreso por Área</h4>
+                <h4 className="font-medium text-white">Progreso por Área</h4>
                 {BUSINESS_AREAS.map((area) => {
                   const pct = areaProgress[area.id] ?? 0;
                   return (
-                    <div key={area.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                      <div className="flex items-center space-x-3">
-                        <div className="text-2xl">{area.icon}</div>
-                        <div>
-                          <div className="font-medium text-gray-700">{area.name}</div>
-                          <div className="text-xs text-gray-500">{area.description}</div>
+                    <div key={area.id} className="flex items-center justify-between gap-2 p-2.5 bg-dark-bg rounded-lg">
+                      <div className="flex items-center space-x-2 min-w-0">
+                        <div className="text-xl">{area.icon}</div>
+                        <div className="min-w-0">
+                          <div className="text-sm font-medium text-gray-300 truncate">{area.name}</div>
+                          <div className="text-[11px] text-gray-500 truncate hidden sm:block">{area.description}</div>
                         </div>
                       </div>
-                      <div className="flex items-center space-x-3">
-                        <div className="w-40 bg-gray-200 rounded-full h-2">
-                          <div className="bg-blue-600 h-2 rounded-full" style={{ width: `${pct}%` }}></div>
+                      <div className="flex items-center space-x-2 flex-shrink-0">
+                        <div className="w-20 sm:w-28 bg-gray-700 rounded-full h-2">
+                          <div className="bg-electric-blue h-2 rounded-full" style={{ width: `${pct}%` }}></div>
                         </div>
-                        <span className="text-sm text-gray-600">{pct}%</span>
+                        <span className="text-xs text-gray-400 w-8 text-right">{pct}%</span>
                         <button
                           onClick={() => navigate(`/area/${area.id}`)}
-                          className="ml-4 px-3 py-1 bg-blue-600 text-white rounded text-sm"
+                          className="px-2.5 py-1 bg-electric-blue text-white rounded-lg text-xs font-semibold"
                         >
                           Ver
                         </button>
