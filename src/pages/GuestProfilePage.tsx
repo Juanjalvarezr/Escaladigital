@@ -88,9 +88,15 @@ const GuestProfilePage: React.FC = () => {
           </button>
         </div>
 
-        <button onClick={() => navigate('/mi-ruta')} className="text-sm text-gray-400 hover:text-white">
-          ← Volver a mi ruta
-        </button>
+        <div className="flex items-center justify-center gap-4 text-xs text-gray-500">
+          <button onClick={() => navigate('/mi-ruta')} className="hover:text-white">
+            ← Volver a mi ruta
+          </button>
+          <span>·</span>
+          <a href="mailto:jujoalri@hotmail.com" className="hover:text-white underline">
+            Soporte
+          </a>
+        </div>
       </div>
     </div>
   );

@@ -682,6 +682,24 @@ const ProfilePage: React.FC = () => {
                 </div>
               </div>
 
+              <div className="rounded-xl border border-gray-200 bg-white p-4">
+                <h3 className="font-medium text-gray-900">Soporte y contacto</h3>
+                <p className="text-sm text-gray-500 mt-1">
+                  ¿Problemas, dudas o sugerencias? Escríbenos y te respondemos en menos de 24 horas.
+                </p>
+                <a
+                  href="mailto:jujoalri@hotmail.com"
+                  className="mt-2 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-600 hover:text-blue-700"
+                >
+                  jujoalri@hotmail.com
+                </a>
+                <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-400">
+                  <button type="button" onClick={() => navigate('/privacidad')} className="hover:text-gray-600 underline">Privacidad</button>
+                  <button type="button" onClick={() => navigate('/terminos')} className="hover:text-gray-600 underline">Términos</button>
+                  <button type="button" onClick={() => navigate('/reembolsos')} className="hover:text-gray-600 underline">Reembolsos</button>
+                </div>
+              </div>
+
               <div className="flex justify-end">
                 <button
                   onClick={saveSettings}
