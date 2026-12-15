@@ -15,6 +15,7 @@ import { BusinessRadarChart } from '../components/interactive/BusinessRadarChart
 import { ExportReportModal } from '../components/ui/ExportReportModal';
 import { createEmptyProgress } from '../services/progressService';
 import Breadcrumbs from '../components/ui/Breadcrumbs';
+import SpacedReviewCard from '../components/learning/SpacedReviewCard';
 
 const ProgressPage: React.FC = () => {
   const navigate = useNavigate();
@@ -171,6 +172,9 @@ const ProgressPage: React.FC = () => {
           {dailyChallengeCompleted ? '✓ Reto completado hoy' : 'Marcar reto como completado (+50 XP)'}
         </button>
       </ExpandableCard>
+
+      {/* Repaso espaciado: tarjetas vencidas para hoy */}
+      <SpacedReviewCard />
 
       {/* Adopción de contenido semanal */}
       <ExpandableCard

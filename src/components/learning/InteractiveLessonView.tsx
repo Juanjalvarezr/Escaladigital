@@ -53,7 +53,16 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
     omitTopic, markTopicViewed, completeWeeklyTopic, omittedTopics
   } = useLearningStore();
 
-  const [activeStep, setActiveStep] = useState<number>(0); // 0: Concepto, 1: Checkpoint, 2: Simulador, 3: Misiones, 4: MicroTaller, 5: Reflexión
+  const stepStorageKey = `escala:lesson-step:${user?.id || 'guest'}:${moduleId}:${lessonId}`;
+  const [activeStep, setActiveStep] = useState<number>(() => {
+    try {
+      const saved = parseInt(window.localStorage.getItem(stepStorageKey) || '', 10);
+      return Number.isFinite(saved) && saved >= 0 && saved <= 5 ? saved : 0;
+    } catch {
+      return 0;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }); // 0: Concepto, 1: Checkpoint, 2: Simulador, 3: Misiones, 4: MicroTaller, 5: Reflexión
   const [showCelebration, setShowCelebration] = useState(false);
   const [showCompletionScreen, setShowCompletionScreen] = useState(false);
   const [checkpoint1Answer, setCheckpoint1Answer] = useState<number | null>(null);
@@ -126,14 +135,30 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
     markTopicViewed(topicKey);
   }, [topicKey, markTopicViewed]);
 
-  // Reiniciar el checkpoint al cambiar de lección
+  // Restaurar posición guardada y reiniciar checkpoint al cambiar de lección/usuario
   useEffect(() => {
-    setActiveStep(0);
     setCheckpoint1Answer(null);
     setCheckpoint1Feedback(null);
     setCheckpointAttempts(0);
     setCheckpointHintVisible(false);
-  }, [lessonId, moduleId]);
+    try {
+      const saved = parseInt(window.localStorage.getItem(stepStorageKey) || '', 10);
+      setActiveStep(Number.isFinite(saved) && saved >= 0 && saved <= 5 ? saved : 0);
+    } catch {
+      setActiveStep(0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lessonId, moduleId, user?.id]);
+
+  // Auto-guardar la posición: "guardar y continuar luego" es implícito
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(stepStorageKey, String(activeStep));
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeStep, stepStorageKey]);
 
   const handleOmitTopic = () => {
     omitTopic(
@@ -218,6 +243,11 @@ export const InteractiveLessonView: React.FC<InteractiveLessonViewProps> = ({
     completeWeeklyTopic(topicKey);
     setIsCompleted(true);
     setShowCelebration(true);
+    try {
+      window.localStorage.removeItem(stepStorageKey);
+    } catch {
+      // ignore
+    }
     addXp(100, 'Lección Interactiva completada');
     recordActivity();
 

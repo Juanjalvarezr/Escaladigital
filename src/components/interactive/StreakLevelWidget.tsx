@@ -15,7 +15,7 @@ interface StreakLevelWidgetProps {
 export const StreakLevelWidget: React.FC<StreakLevelWidgetProps> = ({
   onOpenDailyChallenge
 }) => {
-  const { xp, streakDays, businessLevel, dailyChallengeCompleted } = useLearningStore();
+  const { xp, streakDays, freezeDaysAvailable, businessLevel, dailyChallengeCompleted } = useLearningStore();
   const [xpPulse, setXpPulse] = useState(false);
 
   useEffect(() => {
@@ -97,15 +97,25 @@ export const StreakLevelWidget: React.FC<StreakLevelWidgetProps> = ({
                   <Sparkles className="h-3 w-3" /> Hoy asegurado
                 </span>
               ) : (
-                onOpenDailyChallenge && (
-                  <button
-                    type="button"
-                    onClick={onOpenDailyChallenge}
-                    className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
-                  >
-                    <Zap className="h-3 w-3" /> Activar reto de hoy
-                  </button>
-                )
+                <>
+                  {freezeDaysAvailable > 0 && (
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full border border-cyan-400/35 bg-cyan-500/10 px-2.5 py-0.5 text-[10px] font-bold text-cyan-300"
+                      title="Días de congelador: protegen tu racha si no practicas"
+                    >
+                      🧊 ×{freezeDaysAvailable}
+                    </span>
+                  )}
+                  {onOpenDailyChallenge && (
+                    <button
+                      type="button"
+                      onClick={onOpenDailyChallenge}
+                      className="inline-flex items-center gap-1 rounded-full border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[10px] font-bold text-amber-200 hover:bg-amber-500/25 transition-colors"
+                    >
+                      <Zap className="h-3 w-3" /> Activar reto de hoy
+                    </button>
+                  )}
+                </>
               )}
             </div>
             <p className="mt-1 text-xs text-gray-300 leading-snug">

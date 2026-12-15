@@ -14,6 +14,7 @@ import { DashboardSkeleton } from '../components/ui/Skeletons';
 import { useDashboardData } from '../hooks/useDashboardData';
 import { fetchAreaProgress } from '../hooks/useAreaProgress';
 import { createEmptyProgress, type ProgressData } from '../services/progressService';
+import { supabase } from '../supabase';
 import { ArrowRight, BarChart3 } from 'lucide-react';
 import { useLanguageStore } from '../stores/useLanguageStore';
 import { ExpandableCard } from '../components/mobile/ExpandableCard';
@@ -29,8 +30,11 @@ const DashboardPage: React.FC = () => {
     businessName,
     dailyChallengeCompleted,
     weeklyTopicViews,
-    labCompletions
+    labCompletions,
+    streakDays,
+    lastActiveDate
   } = useLearningStore();
+  const streakSentRef = React.useRef(false);
 
   const isRegisteredUser = Boolean(user?.email && !user.id.startsWith('guest_'));
   const isGuest = !isRegisteredUser;
@@ -54,6 +58,30 @@ const DashboardPage: React.FC = () => {
     }, 1500);
     return () => window.clearTimeout(timer);
   }, [dailyChallengeCompleted, markDailyVisit]);
+
+  // Recordatorio de racha por email: racha ≥2, sin práctica hoy y pasada la hora pico.
+  // El servidor re-verifica actividad real y deduplica por usuario.
+  useEffect(() => {
+    if (streakSentRef.current || !isRegisteredUser) return;
+    const today = new Date().toISOString().split('T')[0];
+    const hour = new Date().getHours();
+    if (streakDays < 2 || lastActiveDate === today || hour < 17) return;
+    streakSentRef.current = true;
+    void (async () => {
+      try {
+        const { data } = await supabase.auth.getSession();
+        const token = data.session?.access_token;
+        if (!token) return;
+        await fetch('/api/streak-reminder', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ streakDays })
+        });
+      } catch {
+        // silencioso: el recordatorio nunca debe romper la UX
+      }
+    })();
+  }, [isRegisteredUser, streakDays, lastActiveDate]);
 
   const handleAreaClick = (areaId: string) => {
     navigate(`/area/${areaId}`);

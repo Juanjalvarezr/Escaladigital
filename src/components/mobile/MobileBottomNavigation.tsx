@@ -54,6 +54,7 @@ export const MobileBottomNavigation: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const streakDays = useLearningStore(state => state.streakDays);
+  const freezeDays = useLearningStore(state => state.freezeDaysAvailable);
 
   return (
     <nav
@@ -92,8 +93,8 @@ export const MobileBottomNavigation: React.FC = () => {
               >
                 {item.icon}
                 {item.id === 'route' && streakDays > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 flex items-center gap-px bg-gradient-to-r from-orange-500 to-red-500 text-white text-[8px] font-black px-1 py-px rounded-full shadow">
-                    🔥{streakDays}
+                  <span className="absolute -top-1.5 -right-2.5 flex items-center gap-px bg-gradient-to-r from-orange-500 to-red-500 text-white text-[8px] font-black px-1 py-px rounded-full shadow whitespace-nowrap">
+                    🔥{streakDays}{freezeDays > 0 ? `🧊${freezeDays}` : ''}
                   </span>
                 )}
               </motion.span>

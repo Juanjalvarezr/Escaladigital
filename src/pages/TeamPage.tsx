@@ -46,6 +46,16 @@ type MemberProgress = {
   last_activity_at: string | null;
 };
 
+type LeaderboardEntry = {
+  user_id: string;
+  display_name: string | null;
+  email: string | null;
+  weekly_xp: number;
+  lessons_week: number;
+  quizzes_week: number;
+  last_activity_at: string | null;
+};
+
 const TOTAL_MODULES = Object.values(MODULE_CATALOG).flat().length;
 
 const timeAgo = (iso: string | null): string => {
@@ -76,6 +86,7 @@ const TeamPage: React.FC = () => {
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [metrics, setMetrics] = useState<TeamMetrics | null>(null);
   const [memberProgress, setMemberProgress] = useState<MemberProgress[]>([]);
+  const [leaderboard, setLeaderboard] = useState<LeaderboardEntry[]>([]);
   const [email, setEmail] = useState('');
   const [role, setRole] = useState<'admin' | 'member'>('member');
   const [inviteLink, setInviteLink] = useState<string | null>(null);
@@ -97,14 +108,16 @@ const TeamPage: React.FC = () => {
       setError('No pudimos cargar el equipo. Verifica que la migración de invitaciones esté aplicada.');
     } else {
       setMembers((data || []) as TeamMember[]);
-      const [{ data: invitationData }, { data: metricData }, { data: progressData }] = await Promise.all([
+      const [{ data: invitationData }, { data: metricData }, { data: progressData }, { data: leaderboardData }] = await Promise.all([
         supabase.rpc('list_company_invitations', { p_company_id: companyId }),
         supabase.rpc('get_company_team_metrics', { p_company_id: companyId }),
-        supabase.rpc('get_company_member_progress', { p_company_id: companyId })
+        supabase.rpc('get_company_member_progress', { p_company_id: companyId }),
+        supabase.rpc('get_company_weekly_leaderboard', { p_company_id: companyId })
       ]);
       setInvitations((invitationData || []) as Invitation[]);
       setMetrics((metricData?.[0] || null) as TeamMetrics | null);
       setMemberProgress((progressData || []) as MemberProgress[]);
+      setLeaderboard((leaderboardData || []) as LeaderboardEntry[]);
     }
     setLoading(false);
   };
@@ -293,6 +306,44 @@ const TeamPage: React.FC = () => {
                 );
               })}
             </ul>
+          </section>
+        )}
+
+        {canInvite && leaderboard.length > 0 && (
+          <section className="mt-6 rounded-xl border border-gray-700 bg-dark-secondary p-5">
+            <h2 className="text-xl font-semibold">Liga semanal 🏆</h2>
+            <p className="mt-1 text-sm text-gray-400">XP de los últimos 7 días por persona — lecciones, quizzes y acciones reales.</p>
+            <ol className="mt-4 space-y-2">
+              {leaderboard.map((entry, idx) => {
+                const rank = idx + 1;
+                const isMe = entry.user_id === user?.id;
+                const medal = rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : null;
+                return (
+                  <li
+                    key={entry.user_id}
+                    className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${
+                      isMe ? 'border-electric-blue/50 bg-electric-blue/10' : 'border-gray-700 bg-dark-bg'
+                    }`}
+                  >
+                    <span className={`w-7 text-center text-sm font-black ${rank <= 3 ? '' : 'text-gray-500'}`}>
+                      {medal || `#${rank}`}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold text-white">
+                        {entry.display_name || 'Sin nombre'}
+                        {isMe && <span className="ml-2 text-[10px] font-bold text-electric-blue">(tú)</span>}
+                      </p>
+                      <p className="text-[11px] text-gray-400">
+                        {entry.lessons_week} lecciones · {entry.quizzes_week} quizzes · {timeAgo(entry.last_activity_at)}
+                      </p>
+                    </div>
+                    <span className="rounded-full bg-amber-500/15 px-3 py-1 text-sm font-black text-amber-300">
+                      {entry.weekly_xp} XP
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           </section>
         )}
 

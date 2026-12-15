@@ -236,34 +236,44 @@ export const useLearningStore = create<LearningState>()(
       recordActivity: () => {
         const today = new Date().toISOString().split('T')[0];
         const state = get();
-        
+
         if (state.lastActiveDate === today) {
           return;
         }
 
         const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
         let newStreak = state.streakDays;
+        let freezesLeft = state.freezeDaysAvailable;
 
-        if (state.lastActiveDate === yesterday) {
-          newStreak += 1;
-        } else if (!state.lastActiveDate) {
-          newStreak = 1;
+        if (state.lastActiveDate === yesterday || !state.lastActiveDate) {
+          newStreak = state.lastActiveDate === yesterday ? state.streakDays + 1 : 1;
         } else {
-          if (state.freezeDaysAvailable > 0) {
+          // Días de hueco entre la última actividad y hoy (sin contar hoy)
+          const last = new Date(state.lastActiveDate + 'T00:00:00Z').getTime();
+          const now = new Date(today + 'T00:00:00Z').getTime();
+          const daysMissed = Math.max(0, Math.round((now - last) / 86400000) - 1);
+          if (daysMissed > 0 && freezesLeft >= daysMissed) {
+            // Los freezes cubren cada día saltado — la racha sobrevive
+            freezesLeft -= daysMissed;
             newStreak += 1;
-            set({ freezeDaysAvailable: state.freezeDaysAvailable - 1 });
           } else {
             newStreak = 1;
           }
+        }
+
+        // Premio: cada 7 días de racha → +1 freeze (máx 2)
+        if (newStreak > 0 && newStreak % 7 === 0 && freezesLeft < 2) {
+          freezesLeft = Math.min(2, freezesLeft + 1);
         }
 
         set({
           streakDays: newStreak,
           lastActiveDate: today,
           lastVisitDate: today,
+          freezeDaysAvailable: freezesLeft,
           dailyChallengeCompleted: false
         });
-        
+
         get().addXp(30, 'Racha diaria mantenida');
       },
 

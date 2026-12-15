@@ -661,6 +661,7 @@ export interface Database {
       list_company_invitations: { Args: Record<string, unknown>; Returns: any }
       get_company_team_metrics: { Args: Record<string, unknown>; Returns: any }
       get_company_member_progress: { Args: Record<string, unknown>; Returns: any }
+      get_company_weekly_leaderboard: { Args: Record<string, unknown>; Returns: any }
       remove_company_member: { Args: Record<string, unknown>; Returns: any }
       update_company_member_role: { Args: Record<string, unknown>; Returns: any }
       revoke_company_invitation: { Args: Record<string, unknown>; Returns: any }
