@@ -9,7 +9,7 @@ import SupabaseQuizView from './components/SupabaseQuizView';
 import IntroPage from './pages/IntroPage';
 import { isModuleAvailable } from './types';
 import { getModuleContent } from './data/moduleLoader';
-import { hasPendingGuestReturn, hasSavedGuestJourney } from './utils/userScopedStorage';
+import { hasPendingGuestReturn } from './utils/userScopedStorage';
 
 const DashboardPage = React.lazy(() => import('./pages/DashboardPage'));
 const AreaPage = React.lazy(() => import('./pages/AreaPage'));
@@ -22,6 +22,7 @@ const AuthPage = React.lazy(() => import('./pages/AuthPage'));
 const TeamPage = React.lazy(() => import('./pages/TeamPage'));
 const PlatformAdminPage = React.lazy(() => import('./pages/PlatformAdminPage'));
 const GuestJourneyPage = React.lazy(() => import('./pages/GuestJourneyPage'));
+const QuickStartPage = React.lazy(() => import('./pages/QuickStartPage'));
 const GuestProfilePage = React.lazy(() => import('./pages/GuestProfilePage'));
 const SupabaseModulePage = React.lazy(() => import('./pages/SupabaseModulePage'));
 const AdminFeedbackPanel = React.lazy(() => import('./pages/AdminFeedbackPanel'));
@@ -112,7 +113,8 @@ interface AppRoutesProps {
 export const AppRoutes: React.FC<AppRoutesProps> = ({ location, isRegisteredUser, loading }) => (
   <Routes location={location}>
     <Route path="/pricing" element={<PricingPage />} />
-    <Route path="/planes" element={<PricingPage />} />
+        <Route path="/planes" element={<PricingPage />} />
+        <Route path="/presentacion" element={<IntroPage />} />
     <Route path="/privacidad" element={<PrivacyPage />} />
     <Route path="/terminos" element={<TermsPage />} />
     <Route path="/reembolsos" element={<RefundPage />} />
@@ -120,6 +122,7 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({ location, isRegisteredUser
     <Route path="/checkout/cancelado" element={<CheckoutCancelPage />} />
     <Route path="/demo" element={<PublicDemoPage />} />
     <Route path="/mi-ruta" element={<GuestJourneyPage />} />
+    <Route path="/ruta-rapida" element={<QuickStartPage />} />
     <Route path="/ruta" element={<PathPage />} />
     <Route path="/auth" element={<AuthPage />} />
     <Route path="/diagnostic" element={isRegisteredUser ? <SupabaseDiagnostic onComplete={() => {}} /> : <Navigate to="/" />} />
@@ -148,11 +151,9 @@ export const AppRoutes: React.FC<AppRoutesProps> = ({ location, isRegisteredUser
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
       </div>
     ) : isRegisteredUser ? (
-      <Navigate to={hasPendingGuestReturn() ? '/mi-ruta' : '/dashboard'} />
-    ) : hasSavedGuestJourney() ? (
-      <Navigate to="/mi-ruta" />
-    ) : (
-      <IntroPage />
-    )} />
+          <Navigate to={hasPendingGuestReturn() ? '/mi-ruta' : '/dashboard'} />
+        ) : (
+          <IntroPage />
+        )} />
   </Routes>
 );

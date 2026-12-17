@@ -61,7 +61,7 @@ export const MobileBottomNavigation: React.FC = () => {
       aria-label="Navegación principal móvil"
       className="fixed bottom-0 left-0 right-0 md:hidden bg-dark-secondary/95 backdrop-blur-xl border-t border-gray-800/90 z-50 safe-area-bottom shadow-[0_-8px_30px_rgba(0,0,0,0.45)]"
     >
-      <div className="flex justify-around items-center h-14 px-1">
+      <div className="flex justify-around items-center h-16 px-1.5">
         {NAV_ITEMS.map((item) => {
           const isActive = item.match(location.pathname);
 
@@ -69,13 +69,16 @@ export const MobileBottomNavigation: React.FC = () => {
             <motion.button
               key={item.id}
               type="button"
-              whileTap={{ scale: 0.88 }}
+              whileTap={{ scale: 0.92 }}
               onClick={() => {
                 soundEffects.playTap();
                 navigate(item.path);
               }}
               aria-current={isActive ? 'page' : undefined}
-              className="flex flex-1 min-w-0 flex-col items-center justify-center space-y-0.5 px-1 py-1 relative rounded-xl"
+              aria-label={item.label}
+              className={`flex flex-1 min-w-0 flex-col items-center justify-center gap-1 px-1 py-1.5 relative rounded-2xl transition-colors ${
+                isActive ? 'bg-white/5' : ''
+              }`}
             >
               {isActive && (
                 <motion.div
@@ -86,9 +89,9 @@ export const MobileBottomNavigation: React.FC = () => {
               )}
 
               <motion.span
-                animate={isActive ? { scale: 1.15, y: -1 } : { scale: 1, y: 0 }}
+                animate={isActive ? { scale: 1.12, y: -1 } : { scale: 1, y: 0 }}
                 transition={{ type: 'spring', stiffness: 400, damping: 22 }}
-                className="text-lg relative"
+                className="text-lg relative leading-none"
                 aria-hidden="true"
               >
                 {item.icon}
@@ -100,7 +103,7 @@ export const MobileBottomNavigation: React.FC = () => {
               </motion.span>
 
               <span
-                className={`text-[9px] font-bold tracking-wide transition-colors leading-none ${
+                className={`text-[11px] font-bold tracking-wide transition-colors leading-none ${
                   isActive ? 'text-white' : 'text-gray-500'
                 }`}
               >

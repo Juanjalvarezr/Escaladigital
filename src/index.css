@@ -21,10 +21,46 @@ code {
     monospace;
 }
 
-/* Tipografía compacta en móvil: todo el sistema rem escala ~6% */
+/* Base de lectura en móvil: 16px para evitar texto diminuto */
 @media (max-width: 640px) {
   html {
-    font-size: 15px;
+    font-size: 16px;
+  }
+
+  /* Evita el zoom automático de iOS al enfocar campos */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+}
+
+/* Jerarquía y legibilidad */
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
+}
+
+/* Foco accesible consistente */
+:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+/* Respeto a movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
   }
 }
 

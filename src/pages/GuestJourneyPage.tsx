@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../components/SupabaseAuthProvider';
 import { supabase, isSupabaseConfigured } from '../supabase';
@@ -58,6 +58,7 @@ const GuestJourneyPage: React.FC = () => {
   const [profile] = useState(readProfile);
   const [progress, setProgress] = useState<GuestWorkshopProgress | null>(readGuestWorkshopProgress);
   const [activeTab, setActiveTab] = useState<'roadmap' | 'diagnosis' | 'workshop'>('roadmap');
+  const [searchParams, setSearchParams] = useSearchParams();
   const [showQuickStart, setShowQuickStart] = useState(false);
   const [activePhase, setActivePhase] = useState(0);
   const routeTrackRef = useRef<HTMLDivElement>(null);
@@ -69,6 +70,14 @@ const GuestJourneyPage: React.FC = () => {
       tabsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   };
+
+  const workshopTab = searchParams.get('tab');
+  useEffect(() => {
+    if (workshopTab === 'workshop' && diagnostic) {
+      setActiveTab('workshop');
+      setSearchParams({}, { replace: true });
+    }
+  }, [workshopTab, diagnostic, setSearchParams]);
 
   // Modal de guardado de cuenta
   const [showSaveModal, setShowSaveModal] = useState(false);
@@ -323,6 +332,35 @@ const GuestJourneyPage: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {diagnostic && firstPhase && (
+        <div className="mx-auto max-w-6xl px-5 pt-4">
+          <div className="rounded-2xl border border-electric-blue/30 bg-gradient-to-r from-electric-blue/10 via-dark-secondary to-violet/10 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-wider text-electric-blue">Tu primer paso</p>
+              <h2 className="text-lg sm:text-xl font-black text-white mt-0.5">{firstPhase.phase}</h2>
+              <p className="text-xs text-gray-400 mt-1 line-clamp-2">
+                {compactPhaseDescription(firstPhase.description || '')}
+              </p>
+              <button
+                type="button"
+                onClick={() => navigate('/?start=diagnostic')}
+                className="mt-1 text-[10px] font-semibold text-gray-500 hover:text-cyan-300 underline underline-offset-2 transition-colors"
+              >
+                Mejorar con IA (5-7 min)
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => goToTab('workshop')}
+              className="shrink-0 inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-electric-blue to-violet px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-violet-500/20 hover:opacity-95 transition-all"
+            >
+              Haz el micro-taller (5 min)
+              <ArrowRight className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        </div>
+      )}
 
       {showQuickStart && (
         <div className="mx-auto max-w-6xl px-5 pt-2">

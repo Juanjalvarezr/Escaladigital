@@ -22,6 +22,8 @@ import AppShell from './components/layout/AppShell';
 import { AnimatePresence } from 'framer-motion';
 import ScreenTransition from './components/ui/ScreenTransition';
 import { MobileBottomNavigation } from './components/mobile/MobileBottomNavigation';
+import { resetUserDataStorage } from './utils/storageReset';
+import { ArrowRight, RotateCcw, ShieldCheck, Trophy } from 'lucide-react';
 
 /** Items del Laboratorio completados como visitante: areaId → ['taller'|'simulador']. */
 const readGuestLabItems = (): Record<string, string[]> => {
@@ -42,6 +44,112 @@ const readGuestLabItems = (): Record<string, string[]> => {
   }
 };
 
+const resetLocalProgress = () => {
+  // La limpieza global es de un solo uso por navegador; para un reset manual
+  // removemos la bandera y la ejecutamos, conservando preferencias y guest_id.
+  try {
+    window.localStorage.removeItem('escala-reset:v1');
+  } catch {
+    // ignore
+  }
+  resetUserDataStorage();
+};
+
+const GuestResumePage: React.FC = () => {
+  const navigate = useNavigate();
+  const { success } = useToast();
+  const [confirmingReset, setConfirmingReset] = useState(false);
+
+  const hasJourney = hasSavedGuestJourney();
+    const continueTarget = hasJourney ? '/mi-ruta' : '/?start=diagnostic';
+  const continueLabel = hasJourney ? 'Continuar mi ruta' : 'Continuar mi formulario';
+
+  const handleReset = () => {
+    resetLocalProgress();
+    success('Avance local borrado', 'Ahora empiezas como usuario nuevo en este dispositivo.');
+    navigate('/', { replace: true });
+  };
+
+  return (
+    <div className="min-h-screen bg-[#0B0F19] text-white flex items-center justify-center p-4">
+      <div className="w-full max-w-lg">
+        <div className="rounded-3xl border border-white/10 bg-[#13182B] p-6 sm:p-8 shadow-2xl">
+          <div className="w-12 h-12 rounded-2xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center mb-4">
+            <Trophy className="w-6 h-6 text-violet-300" />
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+            Tienes un avance en este dispositivo
+          </h1>
+          <p className="text-sm text-gray-400 mt-2 leading-relaxed">
+            Para no mezclarlo con el de otra persona, elige qué quieres hacer. Tus datos se guardan localmente en este equipo.
+          </p>
+
+          <div className="mt-6 space-y-3">
+            <button
+              type="button"
+              onClick={() => navigate(continueTarget)}
+              className="w-full rounded-2xl bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 px-5 py-4 text-left shadow-lg shadow-violet-900/30 transition-all"
+            >
+              <span className="flex items-center justify-between gap-3">
+                <span className="text-sm font-bold text-white">{continueLabel}</span>
+                <ArrowRight className="w-4 h-4 flex-shrink-0" />
+              </span>
+              <span className="mt-1 block text-xs text-violet-100/70">
+                {hasJourney ? 'Ver tu ruta y seguir donde dejaste.' : 'Terminar tu formulario y ver tu ruta.'}
+              </span>
+            </button>
+
+            {!confirmingReset ? (
+              <button
+                type="button"
+                onClick={() => setConfirmingReset(true)}
+                className="w-full rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-4 text-left transition-colors"
+              >
+                <span className="flex items-center gap-2 text-sm font-bold text-gray-200">
+                  <RotateCcw className="w-4 h-4 text-gray-400" />
+                  Empezar de cero
+                </span>
+                <span className="mt-1 block text-xs text-gray-400">
+                  Borrar el avance local y crear un recorrido nuevo.
+                </span>
+              </button>
+            ) : (
+              <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4">
+                <p className="text-sm font-bold text-red-200">¿Borrar tu avance local?</p>
+                <p className="mt-1 text-xs text-red-100/70 leading-relaxed">
+                  Se eliminarán tu diagnóstico, perfil y progreso guardados en este dispositivo. No se puede deshacer.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <button
+                    type="button"
+                    onClick={handleReset}
+                    className="flex-1 rounded-xl bg-red-600 hover:bg-red-500 px-4 py-2.5 text-xs font-bold text-white transition-colors"
+                  >
+                    Sí, borrar
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmingReset(false)}
+                    className="flex-1 rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2.5 text-xs font-bold text-white transition-colors"
+                  >
+                    Cancelar
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <p className="mt-4 flex items-start gap-1.5 text-[11px] text-gray-500 leading-relaxed">
+                      <ShieldCheck className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
+                      Si compartiste el enlace, cada persona debe empezar su propio recorrido. Tus datos se guardan localmente en este equipo; para llevarlos a otro dispositivo, crea una cuenta.
+                    </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const AppContent: React.FC = () => {
   const { user, loading, authError } = useAuth();
   const isRegisteredUser = Boolean(user?.email && !user.id.startsWith('guest_'));
@@ -58,21 +166,20 @@ const AppContent: React.FC = () => {
   });
   const { success, error } = useToast();
   const claimedUserRef = React.useRef<string | null>(null);
-  const [step, setStep] = useState<'welcome' | 'form' | 'generating' | 'result' | 'app'>(
-    () => {
-      if (location.pathname !== '/') return 'app';
-      try {
-        if (hasSavedGuestJourney()) return 'app';
-        // Si viene con ?start=diagnostic, ir directo al formulario
-        if (new URLSearchParams(location.search).get('start') === 'diagnostic') return 'form';
-        // Si ya tiene perfil guardado, ir al formulario (para retomar)
-        if (hasUserProfile()) return 'form';
-        return 'app'; // Mostrar IntroPage (que ya está en la ruta '/')
-      } catch {
-        return new URLSearchParams(location.search).get('start') === 'diagnostic' ? 'form' : 'app';
+  const [step, setStep] = useState<'welcome' | 'form' | 'generating' | 'result' | 'app' | 'resume'>(
+      () => {
+        if (location.pathname !== '/') return 'app';
+        if (isRegisteredUser) return 'app';
+        try {
+          if (hasSavedGuestJourney() || hasUserProfile()) return 'resume';
+          // Si viene con ?start=diagnostic, ir directo al formulario
+          if (new URLSearchParams(location.search).get('start') === 'diagnostic') return 'form';
+          return 'app'; // Mostrar IntroPage (que ya está en la ruta '/')
+        } catch {
+          return new URLSearchParams(location.search).get('start') === 'diagnostic' ? 'form' : 'app';
+        }
       }
-    }
-  );
+    );
   const [userData, setUserData] = useState<{
     nombre: string;
     actividad: string;
@@ -97,21 +204,24 @@ const AppContent: React.FC = () => {
   }, [location.pathname, location.search]);
 
   useEffect(() => {
-    if (location.pathname !== '/') {
-      setStep('app');
-    } else if (new URLSearchParams(location.search).get('start') === 'diagnostic') {
-      setStep('form');
-    } else if (hasSavedGuestJourney() || isRegisteredUser) {
-      setStep('app');
-    } else {
-      try {
-        if (hasUserProfile()) setStep('form');
-        // else leave as 'app' to show IntroPage
-      } catch {
-        // If storage unavailable, show app (IntroPage)
+      if (location.pathname !== '/') {
+        setStep('app');
+        return;
       }
-    }
-  }, [location.pathname, location.search, isRegisteredUser]);
+      if (new URLSearchParams(location.search).get('start') === 'diagnostic') {
+        setStep('form');
+        return;
+      }
+      if (isRegisteredUser) {
+        setStep('app');
+        return;
+      }
+      if (hasSavedGuestJourney() || hasUserProfile()) {
+        setStep('resume');
+        return;
+      }
+      setStep('app');
+    }, [location.pathname, location.search, isRegisteredUser]);
 
 
   const authErrorShownRef = React.useRef<string | null>(null);
@@ -384,11 +494,15 @@ const AppContent: React.FC = () => {
   }
 
   if (step === 'generating') {
-    return <DiagnosticGeneratingView error={generatingError} onRetry={() => setStep('form')} />;
-  }
+      return <DiagnosticGeneratingView error={generatingError} onRetry={() => setStep('form')} />;
+    }
 
-  // Paso 4: Mostrar ruta generada
-  if (step === 'result' && diagnosticResult) {
+    if (step === 'resume') {
+      return <GuestResumePage />;
+    }
+
+    // Paso 4: Mostrar ruta generada
+    if (step === 'result' && diagnosticResult) {
     return (
       <div className="min-h-screen bg-dark-bg text-white flex flex-col items-center p-4">
         {/* Banner superior */}

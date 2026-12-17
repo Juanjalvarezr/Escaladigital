@@ -27,9 +27,10 @@ const CHALLENGES = [
 
 interface QuickStartPanelProps {
   onDone?: () => void;
+  nextPath?: string;
 }
 
-const QuickStartPanel: React.FC<QuickStartPanelProps> = ({ onDone }) => {
+const QuickStartPanel: React.FC<QuickStartPanelProps> = ({ onDone, nextPath }) => {
   const navigate = useNavigate();
   const setBusinessProfile = useLearningStore(state => state.setBusinessProfile);
   const [sector, setSector] = useState<string | null>(null);
@@ -88,7 +89,7 @@ const QuickStartPanel: React.FC<QuickStartPanelProps> = ({ onDone }) => {
     writeUserDiagnostic(null, diagnostic);
     setBusinessProfile(name.trim() || 'Mi negocio', selectedSector.label, selectedChallenge.label);
     onDone?.();
-    navigate('/mi-ruta');
+    navigate(nextPath || '/mi-ruta');
   };
 
   return (
